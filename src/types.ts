@@ -291,6 +291,8 @@ export interface Recipe {
   name: string
   emoji?: string | null
   portions: number
+  /** weighed cooked batch in grams — enables logging by grams; estimated from ingredients when absent */
+  batchGrams?: number | null
   sections: RecipeSection[]
   notes?: string | null
   createdAt: number

@@ -1162,10 +1162,16 @@ const sanitizeRecipe = (input: Record<string, unknown>) => {
     name,
     emoji: input.emoji ? String(input.emoji).slice(0, 8) : null,
     portions: Math.min(64, Math.max(1, Math.round(Number(input.portions) || 1))),
+    // weighed cooked batch — unlocks logging by grams; estimated from ingredients when absent
+    batchGrams: Number(input.batchGrams) > 0 ? Math.round(Number(input.batchGrams)) : null,
     sections,
     notes: input.notes ? String(input.notes).slice(0, 2000) : null,
   }
 }
+
+const GRAMS_PER_UNIT: Record<string, number> = { g: 1, gram: 1, grams: 1, ml: 1, kg: 1000, l: 1000, litre: 1000, liter: 1000 }
+const estimatedBatchGrams = (sections: RecipeSection[]): number =>
+  Math.round(sections.reduce((g, s) => g + s.ingredients.reduce((x, i) => x + (GRAMS_PER_UNIT[String(i.unit ?? '').trim().toLowerCase()] ?? 0) * (i.qty ?? 0), 0), 0))
 
 const recipeTotals = (sections: RecipeSection[]): Macros =>
   sections.reduce(
@@ -1187,13 +1193,18 @@ const recipesPayload = async (uid: string, q: string) => {
   const snap = { docs: [...shared.docs, ...legacy.docs.filter((d) => !seen.has(d.id))] }
   return snap.docs
     .map((d) => {
-      const r = d.data() as { name: string; emoji?: string | null; portions: number; sections: RecipeSection[] }
+      const r = d.data() as { name: string; emoji?: string | null; portions: number; batchGrams?: number | null; sections: RecipeSection[] }
       const totals = round(recipeTotals(r.sections ?? []))
+      const est = estimatedBatchGrams(r.sections ?? [])
+      const batch = r.batchGrams ?? est
       return {
         id: d.id,
         name: r.name,
         emoji: r.emoji ?? null,
         portions: r.portions,
+        batchGrams: batch || null,
+        batchGramsSource: r.batchGrams ? 'weighed' : est ? 'estimated from ingredients' : null,
+        per100g: batch > 0 ? round({ kcal: totals.kcal / batch * 100, protein: totals.protein / batch * 100, carbs: totals.carbs / batch * 100, fat: totals.fat / batch * 100 }) : null,
         wholeDish: totals,
         perPortion: round({
           kcal: totals.kcal / Math.max(1, r.portions),
@@ -1231,6 +1242,41 @@ const recipeUpdate = async (uid: string, id: string, input: Record<string, unkno
   const data = sanitizeRecipe({ ...(snap.data() as Record<string, unknown>), ...input })
   await ref.set({ ...data, createdAt: (snap.data() as { createdAt?: number }).createdAt ?? Date.now(), updatedAt: Date.now() })
   return { ok: true, id, recipe: data }
+}
+
+/** log a recipe by portions OR grams — macros from the dish totals */
+const logRecipe = async (uid: string, input: { recipeId: string; portions?: number; grams?: number; date?: string; meal?: string }) => {
+  const r = (await recipeGet(uid, input.recipeId)) as unknown as { name: string; portions: number; batchGrams?: number | null; sections: RecipeSection[] }
+  const totals = recipeTotals(r.sections ?? [])
+  if (totals.kcal <= 0) throw new Error('Recipe has no ingredient macros yet — fill them in with updateRecipe first')
+  let f: number
+  let label: string
+  let amount: number
+  let unit: string
+  if (input.grams && input.grams > 0) {
+    const batch = r.batchGrams ?? estimatedBatchGrams(r.sections ?? [])
+    if (!(batch > 0)) throw new Error('Recipe has no batch weight and no gram/ml ingredients to estimate one — set batchGrams via updateRecipe')
+    f = input.grams / batch
+    label = `${Math.round(input.grams)} g`
+    amount = Math.round(input.grams)
+    unit = 'g'
+  } else {
+    const p = input.portions && input.portions > 0 ? input.portions : 1
+    f = p / Math.max(1, r.portions)
+    label = `${p} portion${p === 1 ? '' : 's'}`
+    amount = p
+    unit = 'unit'
+  }
+  const res = await logFood(uid, {
+    name: `${r.name} (${label})`,
+    kcal: Math.round(totals.kcal * f),
+    protein: Math.round(totals.protein * f * 10) / 10,
+    carbs: Math.round(totals.carbs * f * 10) / 10,
+    fat: Math.round(totals.fat * f * 10) / 10,
+    meal: input.meal,
+    date: input.date,
+  } as LogFoodInput)
+  return { ...res, logged: { recipe: r.name, label, amount, unit } }
 }
 
 const APP_GUIDE = `# How Meat Grinder works (for AI coaches)
@@ -1291,6 +1337,10 @@ const APP_GUIDE = `# How Meat Grinder works (for AI coaches)
 - Recipes: sections keep each component's ingredients AND method together. Ingredient macros
   are for the STATED qty (not per 100 g) so scaling one ingredient rescales the dish.
   updateRecipe with sections REPLACES all sections — send the complete corrected list.
+  Log with logRecipe by PORTIONS or by GRAMS: grams scale from batchGrams (weighed cooked
+  batch, set via updateRecipe) or, failing that, an estimate summed from g/ml ingredients —
+  searchRecipes reports which (batchGramsSource) plus per100g. Prefer weighed; say
+  "estimated" when it isn't.
 - Weigh-ins update profile.weightKg automatically, keeping protein g/kg and zones current.
 
 ## How to work (recommended flows)
@@ -1511,6 +1561,7 @@ function buildServer(uid: string): McpServer {
     name: z.string().min(1).optional(),
     emoji: z.string().max(8).optional(),
     portions: z.number().int().min(1).max(64).optional(),
+    batchGrams: z.number().positive().optional().describe('weighed cooked batch in grams — enables logging by grams'),
     notes: z.string().max(2000).optional(),
     sections: z.array(z.object({
       title: z.string(),
@@ -1568,6 +1619,21 @@ function buildServer(uid: string): McpServer {
       inputSchema: { id: z.string().min(1), ...recipeShape },
     },
     async ({ id, ...input }) => text(await recipeUpdate(uid, id, input as Record<string, unknown>)),
+  )
+
+  server.registerTool(
+    'log_recipe',
+    {
+      description: "Log a saved recipe into the diary by PORTIONS or by GRAMS (id from search_recipes). Grams scale from the recipe's batch weight — weighed (batchGrams) or estimated from g/ml ingredients; search_recipes shows which and the per100g macros.",
+      inputSchema: {
+        recipeId: z.string().min(1),
+        portions: z.number().positive().optional().describe('e.g. 1.5 — default 1 when grams not given'),
+        grams: z.number().positive().optional().describe('weighed amount eaten; wins over portions'),
+        meal: z.enum(['breakfast', 'snack1', 'lunch', 'snack2', 'supper', 'snack3']).optional(),
+        date: z.string().regex(DATE_RX).optional(),
+      },
+    },
+    async (input) => text(await logRecipe(uid, input)),
   )
 
   server.registerTool(
@@ -1965,7 +2031,8 @@ const openApiSchema = (host: string, pathKey: string | null = null) => ({
                     type: 'object',
                     properties: {
                       id: { type: 'string' }, name: { type: 'string' }, emoji: { type: ['string', 'null'] },
-                      portions: { type: 'number' }, wholeDish: MACROS_SCHEMA, perPortion: MACROS_SCHEMA,
+                      portions: { type: 'number' }, batchGrams: { type: ['number', 'null'] }, batchGramsSource: { type: ['string', 'null'] },
+                      per100g: { ...MACROS_SCHEMA, nullable: true }, wholeDish: MACROS_SCHEMA, perPortion: MACROS_SCHEMA,
                       ingredientsMissingMacros: { type: 'number' },
                     },
                   },
@@ -1987,6 +2054,7 @@ const openApiSchema = (host: string, pathKey: string | null = null) => ({
                   name: { type: 'string' },
                   emoji: { type: 'string' },
                   portions: { type: 'number', description: 'servings the whole recipe makes' },
+                  batchGrams: { type: 'number', description: 'weighed cooked batch in grams (optional) — enables logging by grams' },
                   notes: { type: 'string' },
                   sections: {
                     type: 'array',
@@ -2045,6 +2113,7 @@ const openApiSchema = (host: string, pathKey: string | null = null) => ({
                   name: { type: 'string' },
                   emoji: { type: 'string' },
                   portions: { type: 'number', description: 'servings the whole recipe makes' },
+                  batchGrams: { type: 'number', description: 'weighed cooked batch in grams (optional) — enables logging by grams' },
                   notes: { type: 'string' },
                   sections: {
                     type: 'array',
@@ -2354,6 +2423,23 @@ const openApiSchema = (host: string, pathKey: string | null = null) => ({
         },
       },
     },
+    '/recipes/log': {
+      post: {
+        operationId: 'logRecipe',
+        summary: "Log a saved recipe by portions or by grams (grams scale from batchGrams — weighed, or estimated from g/ml ingredients).",
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { type: 'object', required: ['recipeId'], properties: {
+            recipeId: { type: 'string' },
+            portions: { type: 'number', description: 'default 1 when grams not given' },
+            grams: { type: 'number', description: 'weighed amount eaten — wins over portions' },
+            meal: { type: 'string', enum: ['breakfast', 'snack1', 'lunch', 'snack2', 'supper', 'snack3'] },
+            date: { type: 'string', description: 'YYYY-MM-DD, defaults to today' },
+          } } } },
+        },
+        responses: { '200': { description: 'Logged, with updated day totals', content: { 'application/json': { schema: { type: 'object' } } } } },
+      },
+    },
     '/workout/summary': {
       get: {
         operationId: 'getWorkoutSummary',
@@ -2635,6 +2721,14 @@ export const api = onRequest({ region: REGION, memory: '256MiB', timeoutSeconds:
     }
     if (req.method === 'GET' && path === '/exercises') {
       res.json(await exercisesPayload(String(req.query.query ?? '')))
+      return
+    }
+    if (req.method === 'POST' && path === '/recipes/log') {
+      try {
+        res.json(await logRecipe(uid, body as { recipeId: string; portions?: number; grams?: number; date?: string; meal?: string }))
+      } catch (e) {
+        res.status(400).json({ error: (e as Error).message })
+      }
       return
     }
     if (req.method === 'GET' && path === '/workout/summary') {

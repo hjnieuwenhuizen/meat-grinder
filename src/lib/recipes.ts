@@ -22,6 +22,27 @@ export const perPortion = (totals: Macros, portions: number): Macros => {
   return { kcal: totals.kcal / p, protein: totals.protein / p, carbs: totals.carbs / p, fat: totals.fat / p }
 }
 
+/** batch weight estimated from mass/volume ingredients (g, ml, kg, l) — cooking
+ *  loses water, so a weighed batch (recipe.batchGrams) always beats this */
+const GRAMS_PER_UNIT: Record<string, number> = { g: 1, gram: 1, grams: 1, ml: 1, kg: 1000, l: 1000, litre: 1000, liter: 1000 }
+export const estimatedBatchGrams = (recipe: Recipe, overrides?: Record<string, number>): number => {
+  let g = 0
+  for (const s of recipe.sections) {
+    for (const i of s.ingredients) {
+      const per = GRAMS_PER_UNIT[i.unit.trim().toLowerCase()]
+      if (!per) continue
+      const qty = overrides && overrides[i.id] !== undefined ? overrides[i.id] : i.qty
+      g += qty * per
+    }
+  }
+  return Math.round(g)
+}
+
+export const scaleToGrams = (totals: Macros, batchGrams: number, grams: number): Macros => {
+  const f = batchGrams > 0 ? grams / batchGrams : 0
+  return { kcal: totals.kcal * f, protein: totals.protein * f, carbs: totals.carbs * f, fat: totals.fat * f }
+}
+
 export const missingMacroCount = (recipe: Recipe): number =>
   recipe.sections.reduce((n, s) => n + s.ingredients.filter((i) => i.kcal == null).length, 0)
 
@@ -72,6 +93,7 @@ export function sanitizeRecipe(input: unknown): Omit<Recipe, 'id' | 'createdAt' 
     name,
     emoji: r.emoji ? String(r.emoji).slice(0, 8) : null,
     portions: Math.min(64, Math.max(1, Math.round(Number(r.portions) || 1))),
+    batchGrams: Number(r.batchGrams) > 0 ? Math.round(Number(r.batchGrams)) : null,
     sections,
     notes: r.notes ? String(r.notes).slice(0, 2000) : null,
   }

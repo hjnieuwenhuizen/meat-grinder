@@ -1,7 +1,7 @@
 // The recipe box: sectioned recipes with per-ingredient macros, live scaling
 // when cooking, per-portion math, shopping lists, and AI-assisted import.
 import { useMemo, useState } from 'react'
-import { recipeTotals, perPortion, missingMacroCount, sanitizeRecipe, AI_RECIPE_PROMPT } from '../lib/recipes'
+import { recipeTotals, perPortion, missingMacroCount, sanitizeRecipe, estimatedBatchGrams, scaleToGrams, AI_RECIPE_PROMPT } from '../lib/recipes'
 import { logPortion, type RecipesApi } from '../hooks/useRecipes'
 import { CopyButton, Modal, Field, Panel, Plus, Trash, Pencil } from './ui'
 import type { Macros, Recipe, RecipeIngredient, RecipeSection, Settings } from '../types'
@@ -180,9 +180,17 @@ function CookTab({ recipe, uid, settings }: { recipe: Recipe; uid: string; setti
   const [overrides, setOverrides] = useState<Record<string, number>>({})
   const [portions, setPortions] = useState(recipe.portions)
   const [logged, setLogged] = useState(false)
+  // portions | grams: weigh the batch (or trust the ingredient estimate), then log what you ate
+  const [mode, setMode] = useState<'portions' | 'grams'>(recipe.batchGrams ? 'grams' : 'portions')
+  const estimate = estimatedBatchGrams(recipe, overrides)
+  const [batchGrams, setBatchGrams] = useState<string>(recipe.batchGrams ? String(recipe.batchGrams) : '')
+  const batch = Number(batchGrams) > 0 ? Number(batchGrams) : estimate
+  const [hadGrams, setHadGrams] = useState<string>('')
+  const had = Number(hadGrams) > 0 ? Number(hadGrams) : Math.round(batch / Math.max(1, portions))
 
   const totals = recipeTotals(recipe, overrides)
   const per = perPortion(totals, portions)
+  const byGrams = scaleToGrams(totals, batch, had)
 
   return (
     <div className="space-y-3">
@@ -208,29 +216,76 @@ function CookTab({ recipe, uid, settings }: { recipe: Recipe; uid: string; setti
           </div>
         ))}
       </div>
-      <label className="flex items-center justify-between rounded-xl border border-edge bg-ink p-3 text-sm">
-        <span>Portions it made</span>
-        <input
-          type="number" min={1} max={64} value={portions}
-          onChange={(e) => setPortions(Math.max(1, Math.min(64, Math.round(Number(e.target.value) || 1))))}
-          className="w-16 rounded-lg border border-edge bg-panel px-2 py-1 text-center text-bone outline-none"
-        />
-      </label>
+      <div className="flex gap-1 rounded-full border border-edge bg-ink p-1">
+        {(['portions', 'grams'] as const).map((m) => (
+          <button
+            key={m} type="button" onClick={() => setMode(m)}
+            className={`flex-1 rounded-full py-1.5 text-sm font-medium capitalize transition ${mode === m ? 'bg-raise text-bone' : 'text-mist'}`}
+          >
+            {m === 'portions' ? 'By portion' : 'By grams'}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'portions' ? (
+        <label className="flex items-center justify-between rounded-xl border border-edge bg-ink p-3 text-sm">
+          <span>Portions it made</span>
+          <input
+            type="number" min={1} max={64} value={portions}
+            onChange={(e) => setPortions(Math.max(1, Math.min(64, Math.round(Number(e.target.value) || 1))))}
+            className="w-16 rounded-lg border border-edge bg-panel px-2 py-1 text-center text-bone outline-none"
+          />
+        </label>
+      ) : (
+        <div className="space-y-2 rounded-xl border border-edge bg-ink p-3 text-sm">
+          <label className="flex items-center justify-between gap-2">
+            <span>
+              Whole batch weighs
+              <span className="block text-[11px] text-mist">
+                {Number(batchGrams) > 0 ? 'weighed cooked weight' : `estimated from ingredients (${estimate.toLocaleString()} g) — weigh the pot for accuracy`}
+              </span>
+            </span>
+            <span className="flex items-center gap-1">
+              <input
+                type="number" inputMode="numeric" min={1} placeholder={String(estimate)}
+                value={batchGrams} onChange={(e) => setBatchGrams(e.target.value)}
+                className="w-24 rounded-lg border border-edge bg-panel px-2 py-1 text-center text-bone outline-none focus:border-grind/60"
+              />
+              <span className="text-xs text-mist">g</span>
+            </span>
+          </label>
+          <label className="flex items-center justify-between gap-2">
+            <span>I had</span>
+            <span className="flex items-center gap-1">
+              <input
+                type="number" inputMode="numeric" min={1} placeholder={String(had)}
+                value={hadGrams} onChange={(e) => setHadGrams(e.target.value)}
+                className="w-24 rounded-lg border border-grind/50 bg-panel px-2 py-1 text-center text-bone outline-none focus:border-grind/60"
+              />
+              <span className="text-xs text-mist">g</span>
+            </span>
+          </label>
+        </div>
+      )}
+
       <div className="rounded-xl border border-grind/40 bg-grind-soft/30 p-3 text-sm">
-        <div>Whole dish: <b className="tabular-nums">{fmt(totals)}</b></div>
-        <div>Per portion: <b className="tabular-nums text-grind">{fmt(per)}</b></div>
+        <div>Whole dish: <b className="tabular-nums">{fmt(totals)}</b>{batch > 0 ? <span className="text-mist"> · {batch.toLocaleString()} g</span> : null}</div>
+        {mode === 'portions'
+          ? <div>Per portion: <b className="tabular-nums text-grind">{fmt(per)}</b></div>
+          : <div>{had} g: <b className="tabular-nums text-grind">{fmt(byGrams)}</b> <span className="text-[11px] text-mist">({Math.round(totals.kcal / Math.max(1, batch) * 100)} kcal / 100 g)</span></div>}
       </div>
       <button
         type="button"
-        disabled={totals.kcal <= 0 || logged}
+        disabled={totals.kcal <= 0 || logged || (mode === 'grams' && !(batch > 0 && had > 0))}
         onClick={async () => {
-          await logPortion(uid, settings, recipe.name, per)
+          if (mode === 'portions') await logPortion(uid, settings, recipe.name, per)
+          else await logPortion(uid, settings, recipe.name, byGrams, { label: `${had} g`, amount: had, unit: 'g' })
           setLogged(true)
           setTimeout(() => setLogged(false), 2000)
         }}
         className="w-full rounded-full bg-grind py-2.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:opacity-40"
       >
-        {logged ? 'Logged ✓' : 'Log 1 portion to today'}
+        {logged ? 'Logged ✓' : mode === 'portions' ? 'Log 1 portion to today' : `Log ${had} g to today`}
       </button>
     </div>
   )
@@ -281,6 +336,7 @@ function RecipeForm({ initial, onSave, onClose }: {
   const [name, setName] = useState(initial?.name ?? '')
   const [emoji, setEmoji] = useState(initial?.emoji ?? '')
   const [portions, setPortions] = useState(initial?.portions ?? 4)
+  const [batchGrams, setBatchGrams] = useState(initial?.batchGrams ? String(initial.batchGrams) : '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [sections, setSections] = useState<RecipeSection[]>(
     initial?.sections?.length ? initial.sections.map((s) => ({ ...s, ingredients: s.ingredients.map((i) => ({ ...i })) })) : [emptySection()],
@@ -305,6 +361,7 @@ function RecipeForm({ initial, onSave, onClose }: {
             name: name.trim(),
             emoji: emoji.trim() || null,
             portions,
+            batchGrams: Number(batchGrams) > 0 ? Math.round(Number(batchGrams)) : null,
             notes: notes.trim() || null,
             sections: sections
               .map((s) => ({ ...s, title: s.title.trim() || 'Recipe', ingredients: s.ingredients.filter((i) => i.name.trim()) }))
@@ -313,10 +370,11 @@ function RecipeForm({ initial, onSave, onClose }: {
         }}
         className="space-y-4"
       >
-        <div className="grid grid-cols-[1fr_70px_90px] gap-2">
+        <div className="grid grid-cols-[1fr_70px_90px] gap-2 sm:grid-cols-[1fr_70px_90px_130px]">
           <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Greek Mutton Gyros" autoFocus />
           <Field label="Emoji" value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="🥩" />
           <Field label="Portions" type="number" inputMode="numeric" value={portions} onChange={(e) => setPortions(Math.max(1, Math.round(Number(e.target.value) || 1)))} />
+          <Field label="Cooked weight (g)" type="number" inputMode="numeric" value={batchGrams} onChange={(e) => setBatchGrams(e.target.value)} placeholder="optional" />
         </div>
 
         {sections.map((s, si) => (

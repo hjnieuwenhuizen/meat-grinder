@@ -35,17 +35,23 @@ export function useRecipes(uid: string) {
 
 export type RecipesApi = ReturnType<typeof useRecipes>
 
-/** log one cooked portion straight into today's diary */
-export async function logPortion(uid: string, settings: Settings, recipeName: string, portionMacros: Macros) {
+/** log a cooked portion (or a weighed amount) straight into today's diary */
+export async function logPortion(
+  uid: string,
+  settings: Settings,
+  recipeName: string,
+  portionMacros: Macros,
+  serving: { label: string; amount: number; unit: Entry['unit'] } = { label: '1 portion', amount: 1, unit: 'unit' },
+) {
   const key = todayKey()
   const ref = doc(db, 'users', uid, 'days', key)
   const snap = await getDoc(ref)
   const day: DayDoc = { training: false, entries: [], workouts: [], ...(snap.data() as Partial<DayDoc> | undefined) }
   const entry: Entry = {
     id: crypto.randomUUID(),
-    name: `${recipeName} (1 portion)`,
-    amount: 1,
-    unit: 'unit',
+    name: `${recipeName} (${serving.label})`,
+    amount: serving.amount,
+    unit: serving.unit,
     meal: defaultMealNow(),
     kcal: Math.round(portionMacros.kcal),
     protein: Math.round(portionMacros.protein * 10) / 10,
