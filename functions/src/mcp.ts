@@ -1404,6 +1404,24 @@ const text = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON
 function buildServer(uid: string): McpServer {
   const server = new McpServer({ name: 'meat-grinder', version: '1.0.0' })
 
+  // tool exceptions become isError results inside the SDK and never reach our
+  // logs — wrap every registration so failures are visible with their input
+  const rawRegister = server.registerTool.bind(server) as (...a: unknown[]) => unknown
+  ;(server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (
+    name: unknown, cfg: unknown, handler: unknown,
+  ) =>
+    rawRegister(name, cfg, async (...args: unknown[]) => {
+      const t0 = Date.now()
+      try {
+        const out = await (handler as (...a: unknown[]) => Promise<unknown>)(...args)
+        logger.info(`mcp ${String(name)} ok ${Date.now() - t0}ms`)
+        return out
+      } catch (e) {
+        logger.warn(`mcp ${String(name)} FAILED ${Date.now() - t0}ms: ${e instanceof Error ? e.message : String(e)} input=${JSON.stringify(args[0] ?? null).slice(0, 600)}`)
+        throw e
+      }
+    })
+
   const zSet = z.object({
     exercise: z.string().min(1).describe('Use exact names from list_exercises where possible'),
     weightKg: z.number().positive().optional().describe('External load; for dumbbells set loadPerHand=true and give the PER-HAND weight'),
@@ -2685,6 +2703,21 @@ export const api = onRequest({ region: REGION, memory: '256MiB', timeoutSeconds:
 
   // behind the hosting rewrite the original domain arrives via x-forwarded-host
   const host = req.get('x-forwarded-host')?.split(',')[0].trim() || req.get('host') || 'localhost'
+
+  // outcome log — handled 4xx responses were invisible before, so an LLM
+  // "struggling" left no trace. Errors carry the request body for diagnosis.
+  const t0 = Date.now()
+  let lastBody: unknown
+  const origJson = res.json.bind(res)
+  res.json = ((b: unknown) => { lastBody = b; return origJson(b) }) as typeof res.json
+  res.on('finish', () => {
+    const line = `api ${req.method} ${path} → ${res.statusCode} ${Date.now() - t0}ms ua="${req.get('user-agent')?.slice(0, 40)}"`
+    if (res.statusCode >= 400) {
+      logger.warn(`${line} error=${JSON.stringify(lastBody).slice(0, 400)} query=${JSON.stringify(req.query).slice(0, 200)} body=${JSON.stringify(req.body ?? null).slice(0, 600)}`)
+    } else {
+      logger.info(line)
+    }
+  })
 
   if (req.method === 'GET' && path === '/guide') {
     res.type('text/markdown').send(APP_GUIDE)
