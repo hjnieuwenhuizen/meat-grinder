@@ -4,7 +4,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https'
 import { logger } from 'firebase-functions'
 import { getAuth } from 'firebase-admin/auth'
 import * as crypto from 'crypto'
-import { GarminConnect } from 'garmin-connect'
+import Garmin, { type GarminConnect } from 'garmin-connect'
 import { ingestGarminActivity, type MergeWorkout } from './merge.js'
 
 type MealId = 'breakfast' | 'snack1' | 'lunch' | 'snack2' | 'supper' | 'snack3'
@@ -130,7 +130,7 @@ async function clientFor(uid: string): Promise<GarminConnect> {
     const snap = await tokensRef(uid).get()
     if (!snap.exists) throw new HttpsError('failed-precondition', 'Garmin is not connected.')
     const { oauth1, oauth2 } = snap.data() as { oauth1: never; oauth2: never }
-    const client = new GarminConnect({ username: 'unused', password: 'unused' })
+    const client = new Garmin.GarminConnect({ username: 'unused', password: 'unused' })
     client.loadToken(oauth1, oauth2)
     return client
 }
@@ -419,7 +419,7 @@ async function tryPendingLogin(uid: string): Promise<boolean> {
     if (!snap.exists) return false
     const { email, password } = snap.data() as { email: string; password: string }
 
-    const client = new GarminConnect({ username: email, password })
+    const client = new Garmin.GarminConnect({ username: email, password })
     try {
         await client.login()
         await client.getUserProfile()
@@ -483,7 +483,7 @@ export const garminConnect = onCall({ region: REGION, memory: '256MiB', timeoutS
         tokens?: { oauth1?: never; oauth2?: never }
     }
 
-    const client = new GarminConnect({ username: email ?? 'unused', password: password ?? 'unused' })
+    const client = new Garmin.GarminConnect({ username: email ?? 'unused', password: password ?? 'unused' })
     try {
         if (tokens?.oauth1 && tokens?.oauth2) {
             client.loadToken(tokens.oauth1, tokens.oauth2)
