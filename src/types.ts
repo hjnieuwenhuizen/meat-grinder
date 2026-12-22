@@ -63,6 +63,7 @@ export interface GoalSnapshot {
 
 /** Library food: macros per 100 g/ml, or per 1 scoop/unit. */
 export interface Food extends Macros {
+    ownerId?: string
     id: string
     name: string
     unit?: Unit
@@ -91,6 +92,7 @@ export interface Entry extends Macros {
 
 /** shared exercise library — one doc per movement, frecency-ranked */
 export interface Exercise {
+    ownerId?: string
     id: string
     name: string
     /** alternative names that resolve to this movement (e.g. "Pec Deck" → "Pec Fly") */
@@ -289,6 +291,7 @@ export interface RecipeSection {
 }
 
 export interface Recipe {
+    ownerId?: string
     id: string
     name: string
     emoji?: string | null

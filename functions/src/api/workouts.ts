@@ -1,3 +1,4 @@
+import { ownedItem } from './ownership.js'
 import { editedMetrics } from '../workoutMetrics.js'
 import { db } from '../firebase.js'
 import * as crypto from 'crypto'
@@ -106,16 +107,20 @@ const exerciseSlug = (name: string): string =>
 
 // self-building shared exercise library — mirrors the client's bumpExercises.
 // First spelling becomes canonical; later saves only bump frecency.
-const bumpExercises = async (names: string[]) => {
+const bumpExercises = async (uid: string, names: string[]) => {
     const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
     await Promise.all(
         unique.map(async (name) => {
-            const ref = db.doc(`exercises/${exerciseSlug(name)}`)
-            if ((await ref.get()).exists) {
-                await ref.update({ used: FieldValue.increment(1), lastUsed: Date.now() })
-            } else {
-                await ref.set({ name, used: 1, lastUsed: Date.now() })
-            }
+            const id = exerciseSlug(name)
+            if (!id) return
+            const ref = db.collection('exercises').doc(id)
+            await db.runTransaction(async (tx) => {
+                if ((await tx.get(ref)).exists) {
+                    tx.update(ref, { used: FieldValue.increment(1), lastUsed: Date.now() })
+                } else {
+                    tx.create(ref, { name: name.slice(0, 120), ownerId: uid, used: 1, lastUsed: Date.now() })
+                }
+            })
         }),
     )
 }
@@ -246,7 +251,10 @@ export const logSets = async (uid: string, input: LogSetsInput) => {
         : 'strength'
     const { sets: clean, resolutions } = await canonicalizeSets(sanitizeSets(input.sets))
     if (!clean.length) throw new Error('sets[] with at least one exercise is required')
-    await bumpExercises(clean.map((x) => x.exercise))
+    await bumpExercises(
+        uid,
+        clean.map((x) => x.exercise),
+    )
 
     const ref = db.doc(`users/${uid}/days/${key}`)
     const day: DayDoc = {
@@ -386,10 +394,12 @@ export const workoutSummaryPayload = async (uid: string, date: string, workoutId
     }
 }
 
-export const exerciseUpdate = async (id: string, changes: { name?: string; addAliases?: string[] }) => {
-    const ref = db.doc(`exercises/${id}`)
-    const snap = await ref.get()
-    if (!snap.exists) throw new Error(`No exercise with id ${id} — get ids from list_exercises`)
+export const exerciseUpdate = async (
+    uid: string,
+    id: string,
+    changes: { name?: string; addAliases?: string[] },
+) => {
+    const snap = await ownedItem(uid, 'exercises', id)
     const data = snap.data() as { aliases?: string[] }
     const patch: Record<string, unknown> = {}
     if (changes.name) patch.name = String(changes.name).trim().slice(0, 60)
@@ -397,12 +407,12 @@ export const exerciseUpdate = async (id: string, changes: { name?: string; addAl
         patch.aliases = [
             ...new Set([
                 ...(data.aliases ?? []),
-                ...changes.addAliases.map((a) => String(a).trim()).filter(Boolean),
+                ...changes.addAliases.map((a) => String(a).trim().slice(0, 60)).filter(Boolean),
             ]),
         ].slice(0, 20)
     }
     if (!Object.keys(patch).length) throw new Error('Provide name and/or addAliases')
-    await ref.update(patch)
+    await snap.ref.update(patch, { lastUpdateTime: snap.updateTime })
     return { ok: true, id, ...patch }
 }
 
@@ -460,7 +470,10 @@ export const workoutUpdate = async (uid: string, date: string, workoutId: string
     if (changes.sets !== undefined) {
         const { sets: cleaned } = await canonicalizeSets(sanitizeSets(changes.sets))
         w.sets = cleaned
-        await bumpExercises(cleaned.map((x) => x.exercise))
+        await bumpExercises(
+            uid,
+            cleaned.map((x) => x.exercise),
+        )
     }
     const settings = await loadSettings(uid)
     stampGoals(day, settings)

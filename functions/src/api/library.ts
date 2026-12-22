@@ -1,3 +1,5 @@
+import { HttpsError } from 'firebase-functions/v2/https'
+import { ownedItem } from './ownership.js'
 import { db } from '../firebase.js'
 
 export const foodsPayload = async (uid: string, query: string) => {
@@ -34,6 +36,11 @@ const sanitizeFood = (input: Record<string, unknown>, partial = false) => {
     if (has('serving')) out.serving = Number(input.serving) > 0 ? Number(input.serving) : null
     if (has('alcohol')) out.alcohol = Boolean(input.alcohol)
     if (has('alcoholG')) out.alcoholG = Number(input.alcoholG) > 0 ? Number(input.alcoholG) : null
+    if (has('name') && !out.name) throw new Error('name is required')
+    for (const value of Object.values(out)) {
+        if (typeof value === 'number' && (!Number.isFinite(value) || value > 100000))
+            throw new Error('Invalid food amount')
+    }
     if (!partial) {
         if (!out.name) throw new Error('name is required')
         if (out.kcal === undefined) throw new Error('kcal is required')
@@ -51,18 +58,15 @@ const sanitizeFood = (input: Record<string, unknown>, partial = false) => {
 export const foodCreate = async (uid: string, input: Record<string, unknown>) => {
     const food = sanitizeFood(input)
     const ref = db.collection('foods').doc()
-    await ref.set(food)
+    await ref.create({ ...food, ownerId: uid })
     return { ok: true, id: ref.id, food }
 }
 
 export const foodUpdate = async (uid: string, id: string, input: Record<string, unknown>) => {
-    let ref = db.doc(`foods/${id}`)
-    if (!(await ref.get()).exists && (await db.doc(`users/${uid}/foods/${id}`).get()).exists)
-        ref = db.doc(`users/${uid}/foods/${id}`)
-    if (!(await ref.get()).exists) throw new Error(`No food with id ${id}`)
+    const snap = await ownedItem(uid, 'foods', id)
     const changes = sanitizeFood(input, true)
     if (!Object.keys(changes).length) throw new Error('No valid fields to update')
-    await ref.update(changes)
+    await snap.ref.update(changes, { lastUpdateTime: snap.updateTime })
     return { ok: true, id, changes }
 }
 
@@ -154,7 +158,7 @@ export const libraryAudit = async (uid: string) => {
     })
     return {
         guidance:
-            'Verify branded items against label knowledge and flag anything implausible. Present the full cleanup plan (macro corrections, duplicate merges, deletes) to the USER and only call libraryApply after they explicitly confirm. Merges/deletes never touch diaries. retrofitDiaries=true additionally rewrites diary entries logged from a corrected food (exact name match, rescaled by amount) across ALL users — say so when confirming.',
+            'Verify branded items against label knowledge and flag anything implausible. Present the full cleanup plan (macro corrections, duplicate merges, deletes) to the USER and only call libraryApply after they explicitly confirm. Merges/deletes never touch diaries. retrofitDiaries=true additionally rewrites diary entries logged from a corrected food (exact name match, rescaled by amount) in the signed-in user’s own diary only — say so when confirming.',
         foods: rows,
         duplicateGroups: groups,
         recipes,
@@ -169,54 +173,48 @@ export interface LibraryApplyBody {
 }
 
 export const libraryApply = async (uid: string, body: LibraryApplyBody) => {
-    const foods = await allFoods(uid)
-    const byId = new Map(foods.map((f) => [f.id, f]))
-    // an edited/removed food may still live only in a legacy personal lane
-    const resolveRef = async (id: string) => {
-        const shared = db.doc(`foods/${id}`)
-        if ((await shared.get()).exists) return shared
-        const legacy = db.doc(`users/${uid}/foods/${id}`)
-        if ((await legacy.get()).exists) return legacy
-        return null
+    const updates = body.updates ?? []
+    const removeIds = new Set([
+        ...(body.deletes ?? []),
+        ...(body.merges ?? []).flatMap((m) => m.removeIds.filter((id) => id !== m.keepId)),
+    ])
+    const ids = new Set([...updates.map((u) => u.id), ...removeIds])
+    if (ids.size !== updates.length + removeIds.size || ids.size > 100) {
+        throw new HttpsError('invalid-argument', 'Use up to 100 distinct items per cleanup.')
     }
 
+    // Authorize the whole request before committing. A concurrent replacement invalidates the batch.
+    const batch = db.batch()
     const corrections: { oldName: string; food: LibFood }[] = []
     let updated = 0
-    for (const u of body.updates ?? []) {
-        const before = byId.get(u.id)
-        const ref = before ? await resolveRef(u.id) : null
-        if (!before || !ref) continue
+    for (const u of updates) {
+        const before = await ownedItem(uid, 'foods', u.id)
         const changes = sanitizeFood(u, true)
         if (!Object.keys(changes).length) continue
-        await ref.update(changes)
+        batch.update(before.ref, changes, { lastUpdateTime: before.updateTime })
         updated++
         const macroChanged = ['kcal', 'protein', 'carbs', 'fat', 'alcoholG'].some((k) => k in changes)
-        if (body.retrofitDiaries && macroChanged) {
-            corrections.push({ oldName: String(before.name ?? ''), food: { ...before, ...changes } })
+        if (body.retrofitDiaries === true && macroChanged) {
+            corrections.push({
+                oldName: String(before.get('name') ?? ''),
+                food: { id: u.id, ...before.data(), ...changes },
+            })
         }
     }
-
-    let deleted = 0
-    const removeIds = [
-        ...(body.deletes ?? []),
-        ...(body.merges ?? []).flatMap((m) => m.removeIds.filter((r) => r !== m.keepId)),
-    ]
     for (const id of removeIds) {
-        const ref = await resolveRef(id)
-        if (ref) {
-            await ref.delete()
-            deleted++
-        }
+        const snap = await ownedItem(uid, 'foods', id)
+        batch.delete(snap.ref, { lastUpdateTime: snap.updateTime })
     }
+    const deleted = removeIds.size
+    if (updated || deleted) await batch.commit()
 
     // retro-correct diary entries logged from corrected foods — matched by the
     // food's exact name, rescaled from the logged amount. Goal snapshots,
     // workouts and everything else on each day stay untouched.
     let entriesRewritten = 0
-    const daysTouched = new Set<string>()
-    const usersTouched = new Set<string>()
+    let daysTouched = 0
     if (corrections.length) {
-        const daySnaps = await db.collectionGroup('days').get()
+        const daySnaps = await db.collection('users').doc(uid).collection('days').get()
         for (const d of daySnaps.docs) {
             const data = d.data() as { entries?: Record<string, unknown>[] }
             if (!data.entries?.length) continue
@@ -242,9 +240,8 @@ export const libraryApply = async (uid: string, body: LibraryApplyBody) => {
                 }
             })
             if (changed) {
-                await d.ref.update({ entries })
-                daysTouched.add(d.ref.path)
-                usersTouched.add(d.ref.path.split('/')[1])
+                await d.ref.update({ entries }, { lastUpdateTime: d.updateTime })
+                daysTouched++
             }
         }
     }
@@ -254,8 +251,8 @@ export const libraryApply = async (uid: string, body: LibraryApplyBody) => {
         updated,
         deleted,
         entriesRewritten,
-        daysTouched: daysTouched.size,
-        usersTouched: usersTouched.size,
+        daysTouched,
+        usersTouched: daysTouched ? 1 : 0,
         note:
             corrections.length && !entriesRewritten
                 ? 'No diary entries matched the corrected food names — nothing retro-corrected.'

@@ -423,7 +423,7 @@ function buildServer(uid: string): McpServer {
                 addAliases: z.array(z.string().min(1)).optional(),
             },
         },
-        async ({ id, ...changes }) => text(await exerciseUpdate(id, changes)),
+        async ({ id, ...changes }) => text(await exerciseUpdate(uid, id, changes)),
     )
 
     server.registerTool(
@@ -462,7 +462,7 @@ function buildServer(uid: string): McpServer {
         'library_apply',
         {
             description:
-                'Apply a user-CONFIRMED library cleanup. updates: corrected macros/names per food id. merges: keep one id, delete the rest (diaries unaffected — entries bake macros in). deletes: junk ids. retrofitDiaries=true also rewrites diary entries logged from each corrected food (exact name match, rescaled by amount) across ALL users — never use without the user explicitly agreeing to that.',
+                'Only change items the caller created. Apply a user-CONFIRMED library cleanup. updates: corrected macros/names per food id. merges: keep one id, delete the rest (diaries unaffected — entries bake macros in). deletes: junk ids. retrofitDiaries=true also rewrites diary entries logged from each corrected food (exact name match, rescaled by amount) in the signed-in user’s own diary only — never use without the user explicitly agreeing to that.',
             inputSchema: {
                 updates: z
                     .array(z.object({ id: z.string().min(1), name: z.string().min(1).optional(), ...foodFields }))

@@ -1,4 +1,13 @@
-import type { CalorieStatus, ActivityId, DietId, DayDoc, GoalSnapshot, Macros, Profile, Workout } from '../types'
+import type {
+    CalorieStatus,
+    ActivityId,
+    DietId,
+    DayDoc,
+    GoalSnapshot,
+    Macros,
+    Profile,
+    Workout,
+} from '../types.js'
 
 export const KCAL_PER_KG = 7700
 

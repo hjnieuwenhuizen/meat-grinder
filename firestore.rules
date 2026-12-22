@@ -1,81 +1,134 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-    // Garmin sync registry — one doc per connected user, owner-only
-    match /garminUsers/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-
-    // Family leaderboard. The doc id IS the invite code (unguessable), so any
-    // signed-in user may `get` one to join — but never list them.
-    match /families/{code} {
-      function isMember() {
-        return request.auth != null && request.auth.uid in resource.data.members;
-      }
-      allow get: if request.auth != null;
-      allow list: if false;
-      // creator must be the sole initial member
-      allow create: if request.auth != null
-        && request.resource.data.members.keys().hasOnly([request.auth.uid]);
-      // members may edit; non-members may only add themselves (join)
-      allow update: if isMember() || (
-        request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
-        && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
-      );
-      allow delete: if false;
-
-      // daily score summaries — each member writes only their own docs ({uid}_{date})
-      // (see /globalScores for the opt-in global variant)
-      match /scores/{scoreId} {
-        function isFamMember() {
-          return request.auth != null
-            && request.auth.uid in get(/databases/$(database)/documents/families/$(code)).data.members;
+    match /databases/{database}/documents {
+        function signedIn() {
+            return request.auth != null;
         }
-        allow read: if isFamMember();
-        allow create, update: if isFamMember()
-          && scoreId == request.auth.uid + '_' + request.resource.data.date
-          && request.resource.data.uid == request.auth.uid;
-        allow delete: if isFamMember() && scoreId.split('_')[0] == request.auth.uid;
-      }
-
-      // long-range challenges — any member may create/edit/delete
-      match /challenges/{challengeId} {
-        function isFamMember() {
-          return request.auth != null
-            && request.auth.uid in get(/databases/$(database)/documents/families/$(code)).data.members;
+        function isOwner(uid) {
+            return signedIn() && request.auth.uid == uid;
         }
-        allow read, write: if isFamMember();
-      }
-    }
+        function label(value, limit) {
+            return value is string && value.size() > 0 && value.size() <= limit;
+        }
+        function dateKey(value) {
+            return value is string && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+        }
+        function validMember(member) {
+            let photo = member.get('photo', null);
+            return member is map && member.keys().hasOnly(['name', 'photo', 'joinedAt'])
+                && label(member.name, 100) && member.joinedAt is int
+                && (photo == null || (label(photo, 32768)
+                    && (photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
+                        || photo.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*'))));
+        }
 
-    // Shared library — every signed-in user reads and writes the same foods
-    // and recipes; personal users/{uid}/foods|recipes stay as a legacy lane.
-    match /foods/{id} {
-      allow read, write: if request.auth != null;
-    }
-    match /recipes/{id} {
-      allow read, write: if request.auth != null;
-    }
-    match /exercises/{id} {
-      allow read, write: if request.auth != null;
-    }
+        // Never grant recursive access here. Garmin credentials and key indexes are server-only.
+        match /users/{uid}/days/{day} {
+            allow read: if isOwner(uid);
+            allow create, update: if isOwner(uid) && dateKey(day);
+        }
+        match /users/{uid}/{library}/{id} {
+            allow read: if isOwner(uid) && library in ['foods', 'recipes'];
+        }
+        match /users/{uid}/meta/{key} {
+            allow get: if isOwner(uid)
+                && key in ['settings', 'family', 'library', 'healthLog', 'garmin', 'garminLog', 'mcp'];
+            allow create, update: if isOwner(uid) && key in ['settings', 'library', 'healthLog'];
+            allow create, update: if isOwner(uid) && key == 'family'
+                && request.resource.data.keys().hasOnly(['code', 'global'])
+                && request.resource.data.get('global', false) is bool
+                && (!('code' in request.resource.data)
+                    || request.resource.data.code.matches('[A-Z0-9]{6}|[A-Z0-9]{12}'));
+        }
 
-    // Global leaderboard — opt-in public profiles (name/photo) + daily scores,
-    // visible to any signed-in user, writable only by their owner.
-    match /globalUsers/{uid} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == uid;
+        match /families/{code} {
+            function member() {
+                return signedIn() && request.auth.uid in
+                    get(/databases/$(database)/documents/families/$(code)).data.members;
+            }
+            function onlyOwnMembership() {
+                let next = request.resource.data.members;
+                let uid = request.auth.uid;
+                return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+                    && next.diff(resource.data.members).affectedKeys().hasOnly([uid])
+                    && (!(uid in next) || validMember(next[uid]));
+            }
+            // Joining needs the invite code. It does not require reading the roster first.
+            allow get: if signedIn() && request.auth.uid in resource.data.members;
+            allow create: if signedIn() && code.matches('[A-Z0-9]{12}')
+                && request.resource.data.keys().hasOnly(['members', 'createdAt', 'name'])
+                && label(request.resource.data.name, 100) && request.resource.data.createdAt is int
+                && request.resource.data.members.keys().hasOnly([request.auth.uid])
+                && validMember(request.resource.data.members[request.auth.uid]);
+            allow update: if signedIn() && onlyOwnMembership();
+
+            match /scores/{scoreId} {
+                allow read: if member();
+            }
+            match /challenges/{id} {
+                allow read: if member();
+                allow create: if member()
+                    && request.resource.data.keys().hasOnly(['createdBy', 'createdAt', 'name', 'metric', 'start', 'end'])
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.createdAt is int && label(request.resource.data.name, 120)
+                    && request.resource.data.metric in ['steps', 'points', 'km', 'workoutDays', 'proteinDays', 'greenDays', 'dryDays']
+                    && dateKey(request.resource.data.start) && dateKey(request.resource.data.end)
+                    && request.resource.data.start <= request.resource.data.end;
+                allow delete: if member() && isOwner(resource.data.createdBy);
+            }
+        }
+        match /globalUsers/{uid} {
+            allow read: if signedIn();
+            allow create, update: if isOwner(uid) && validMember(request.resource.data);
+            allow delete: if isOwner(uid);
+        }
+        match /globalScores/{scoreId} {
+            allow read: if signedIn();
+        }
+
+        // Usage is shared, but a log may only increment the count once.
+        function usageOnly() {
+            let data = request.resource.data;
+            return data.diff(resource.data).affectedKeys().hasOnly(['used', 'lastUsed'])
+                && data.used is int && data.used == resource.data.get('used', 0) + 1
+                && recent(data.lastUsed);
+        }
+        function recent(ms) {
+            return ms is int && ms >= request.time.toMillis() - 300000 && ms <= request.time.toMillis() + 300000;
+        }
+        function amount(n) {
+            return n is number && n >= 0 && n <= 100000;
+        }
+        function validFood(data) {
+            return data.keys().hasOnly(['ownerId', 'name', 'unit', 'serving', 'kcal', 'protein', 'carbs', 'fat',
+                    'alcohol', 'alcoholG', 'used', 'lastUsed'])
+                && label(data.name, 120) && data.get('unit', 'g') in ['g', 'ml', 'unit', 'scoop']
+                && amount(data.kcal) && amount(data.protein) && amount(data.carbs) && amount(data.fat)
+                && data.get('alcohol', false) is bool
+                && (data.get('alcoholG', null) == null || amount(data.alcoholG))
+                && (data.get('serving', null) == null || amount(data.serving));
+        }
+        match /foods/{id} {
+            allow read: if signedIn();
+            allow create: if isOwner(request.resource.data.ownerId) && validFood(request.resource.data)
+                && request.resource.data.get('used', 0) == 0 && request.resource.data.get('lastUsed', 0) == 0;
+            allow update: if signedIn() && usageOnly();
+            allow update: if isOwner(resource.data.ownerId) && validFood(request.resource.data)
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'used', 'lastUsed']);
+            allow delete: if isOwner(resource.data.ownerId);
+        }
+        match /recipes/{id} {
+            // The callable validates nested sections and ingredients before writing.
+            allow read: if signedIn();
+            allow delete: if isOwner(resource.data.ownerId);
+        }
+        match /exercises/{id} {
+            allow read: if signedIn();
+            allow create: if isOwner(request.resource.data.ownerId) && id.matches('[a-z0-9-]{1,60}')
+                && request.resource.data.keys().hasOnly(['ownerId', 'name', 'used', 'lastUsed'])
+                && label(request.resource.data.name, 120)
+                && request.resource.data.used == 1 && recent(request.resource.data.lastUsed);
+            allow update: if signedIn() && usageOnly();
+        }
     }
-    match /globalScores/{scoreId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-        && scoreId == request.auth.uid + '_' + request.resource.data.date
-        && request.resource.data.uid == request.auth.uid;
-      allow delete: if request.auth != null && scoreId.split('_')[0] == request.auth.uid;
-    }
-  }
 }

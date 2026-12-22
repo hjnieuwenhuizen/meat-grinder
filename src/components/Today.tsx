@@ -4,7 +4,6 @@ import { useExercises, bumpExercises } from '../hooks/useExercises'
 import { publishScore, type PublishTargets } from '../hooks/useFamily'
 import { useSyncing } from '../hooks/useSync'
 import { todayKey } from '../lib/dates'
-import { scoreDay } from '../lib/score'
 import { Journal, type JournalProps } from './diary/Journal'
 
 interface TodayProps extends Pick<JournalProps, 'settings' | 'foods' | 'addFood' | 'updateFood' | 'saveSettings'> {
@@ -30,7 +29,7 @@ function LiveDay({
     useEffect(() => {
         if ((!publish.code && !publish.global) || !day) return
         const timer = setTimeout(() => {
-            void publishScore(publish, uid, date, scoreDay(day, settings)).catch(() => {})
+            void publishScore(date).catch(() => console.warn('Score refresh failed'))
         }, 800)
         return () => clearTimeout(timer)
     }, [publish, uid, date, day, settings])
@@ -47,7 +46,7 @@ function LiveDay({
                     {...props}
                     day={day}
                     saveDay={saveDay}
-                    onExercises={(names) => void bumpExercises(names).catch(() => {})}
+                    onExercises={(names) => void bumpExercises(uid, names).catch(() => {})}
                 />
             ) : (
                 !error && (

@@ -29,7 +29,7 @@ export function useExercises() {
 }
 
 // Keep the original spelling when different names normalise to the same slug.
-export async function bumpExercises(names: string[]) {
+export async function bumpExercises(uid: string, names: string[]) {
     const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
     await Promise.all(
         unique.map(async (name) => {
@@ -37,7 +37,7 @@ export async function bumpExercises(names: string[]) {
             if ((await getDoc(ref)).exists()) {
                 await updateDoc(ref, { used: increment(1), lastUsed: Date.now() })
             } else {
-                await setDoc(ref, { name, used: 1, lastUsed: Date.now() })
+                await setDoc(ref, { name: name.slice(0, 120), ownerId: uid, used: 1, lastUsed: Date.now() })
             }
         }),
     )

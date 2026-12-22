@@ -56,7 +56,7 @@ The [matching logic](functions/src/merge.ts) preserves manual sets and uses the 
 | :--- | :--- |
 | **Keep portions practical** | [Coach](src/lib/portions.ts) rounds the portion needed for protein up and the affordable portion down. It handles grams, millilitres, scoops and individual items. |
 | **Give long runs partial credit** | With a profile, [the fuel calculation](src/lib/coach.ts) adds 60% of estimated exercise energy above 400 kcal as carbs, rounded to 10 kcal and capped at 1,000. For the demo, an 80 kg runner covering 10 km gets `(800 − 400) × 0.6 = 240 kcal`. |
-| **Keep historical totals stable** | [Diary entries](src/lib/diary.ts) store their macros at log time. A day's first write captures its targets. Editing a library item or changing a plan leaves earlier logs intact. |
+| **Keep historical totals stable** | [Diary entries](src/lib/diary.ts) store their macros at log time. A day's first write captures its targets. Edits leave earlier logs intact unless the owner explicitly requests a correction to their own history. |
 
 One Firestore document per day keeps reads simple. Concurrent edits to the same array can still conflict. Separate entry documents would narrow that risk at the cost of more reads and more complex daily totals.
 
@@ -65,7 +65,8 @@ One Firestore document per day keeps reads simple. Concurrent edits to the same 
 
 - **[Garmin](functions/src/garmin.ts) and [Health Connect](src/hooks/useHealth.ts)** supply activity and recovery data. Watch steps take precedence over phone steps, with legacy entries as a fallback.
 - **[Recipes](src/components/Recipes.tsx)** scale ingredients as you cook. Log a portion or weigh the cooked serving.
-- **[Compete](src/hooks/useFamily.ts)** reads published scores for family and opt-in global boards. The [Firestore rules](firestore.rules) keep diary and profile documents private. Signed-in accounts share food, recipe and exercise libraries.
+- **[Compete](src/hooks/useFamily.ts)** reads published scores for family and opt-in global boards. The [Firestore rules](firestore.rules) keep diary and profile documents private. [Server scoring](functions/src/scores.ts) uses stored diary entries and verifies membership before publishing. Manual logs are self-reported.
+- **[Library permissions](functions/src/api/ownership.ts)** let everyone signed in use shared items. Only creators can edit the content. Older items without a recorded creator remain available to log. [Emulator tests](functions/test/security.emulator.ts) check both Firestore and server permissions in CI.
 - **[MCP](functions/src/mcp.ts) and [REST](functions/src/api/rest.ts)** call the same diary, workout and library operations. The [OpenAPI schema](functions/src/api/openapi.ts) describes the HTTP interface. Personal keys grant read and write access. Prefer the `X-API-Key` header and keep keys out of screenshots and logs.
 - **[Android](capacitor.config.ts)** loads the hosted PWA in a Capacitor shell with native Google sign-in and Health Connect access.
 

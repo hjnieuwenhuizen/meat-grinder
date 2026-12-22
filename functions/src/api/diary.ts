@@ -1,3 +1,5 @@
+import { itemId } from './ownership.js'
+import { FieldValue } from 'firebase-admin/firestore'
 import { db } from '../firebase.js'
 import * as crypto from 'crypto'
 import { DATE_RX, MEAL_IDS, slotForNow, localDateKey } from './dates.js'
@@ -30,6 +32,7 @@ export const logFood = async (uid: string, input: LogFoodInput) => {
     }
 
     if (input.foodId) {
+        itemId(input.foodId)
         let snap = await db.doc(`foods/${input.foodId}`).get()
         if (!snap.exists) snap = await db.doc(`users/${uid}/foods/${input.foodId}`).get()
         if (!snap.exists) throw new Error(`No library food with id ${input.foodId} — use searchFoods first`)
@@ -61,7 +64,7 @@ export const logFood = async (uid: string, input: LogFoodInput) => {
             carbs: food.carbs * scale,
             fat: food.fat * scale,
         }
-        await snap.ref.update({ used: (food.used ?? 0) + 1, lastUsed: Date.now() })
+        await snap.ref.update({ used: FieldValue.increment(1), lastUsed: Date.now() })
     } else {
         if (!input.name?.trim()) throw new Error('Provide foodId (library) or name + kcal (one-off)')
         if (input.kcal === undefined) throw new Error('kcal is required for a one-off food')

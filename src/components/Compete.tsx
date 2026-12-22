@@ -180,10 +180,10 @@ function Setup({ user, fam }: FamilyProps) {
                 <form onSubmit={onJoin} className="space-y-3">
                     <Field
                         label="Or join with a code"
-                        placeholder="ABC123"
+                        placeholder="Invite code"
                         value={code}
                         onChange={(e) => setCode(e.target.value.toUpperCase())}
-                        maxLength={6}
+                        maxLength={12}
                         autoCapitalize="characters"
                     />
                     <button

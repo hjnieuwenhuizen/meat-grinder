@@ -3,7 +3,7 @@ import {
     collection,
     doc,
     onSnapshot,
-    getDoc,
+    writeBatch,
     getDocs,
     setDoc,
     updateDoc,
@@ -12,21 +12,19 @@ import {
     query,
     where,
 } from 'firebase/firestore'
-import { db } from '../lib/firebase'
+import { httpsCallable } from 'firebase/functions'
+import { db, functions } from '../lib/firebase'
 import { startOfWeek, todayKey, addDays } from '../lib/dates'
-import { fetchDays } from './useData'
-import { scoreDay } from '../lib/score'
 import type { ChallengeDoc, FamilyDoc, FamilyMember, ScoreDoc, Settings } from '../types'
 
 // no confusable chars (0/O, 1/I/L)
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const newCode = () =>
-    Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHABET[b % ALPHABET.length]).join('')
+    Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => ALPHABET[b % ALPHABET.length]).join('')
 
 const famRef = (code: string) => doc(db, 'families', code)
 const pointerRef = (uid: string) => doc(db, 'users', uid, 'meta', 'family')
 const globalUserRef = (uid: string) => doc(db, 'globalUsers', uid)
-const scoreId = (uid: string, date: string) => `${uid}_${date}`
 
 export function useFamily(uid: string) {
     // undefined = loading, null = not in a family
@@ -135,8 +133,10 @@ export function useFamily(uid: string) {
                 members: { [uid]: member },
                 createdAt: Date.now(),
             }
-            await setDoc(famRef(c), fam)
-            await setDoc(pointerRef(uid), { code: c }, { merge: true })
+            const batch = writeBatch(db)
+            batch.set(famRef(c), fam)
+            batch.set(pointerRef(uid), { code: c }, { merge: true })
+            await batch.commit()
             return c
         },
         [uid],
@@ -145,31 +145,38 @@ export function useFamily(uid: string) {
     const join = useCallback(
         async (rawCode: string, member: FamilyMember) => {
             const c = rawCode.trim().toUpperCase()
-            const snap = await getDoc(famRef(c))
-            if (!snap.exists()) throw new Error('No family with that code')
-            await updateDoc(famRef(c), { [`members.${uid}`]: member })
-            await setDoc(pointerRef(uid), { code: c }, { merge: true })
+            if (!/^(?:[A-Z0-9]{6}|[A-Z0-9]{12})$/.test(c)) throw new Error('Invalid invite code')
+            const batch = writeBatch(db)
+            batch.update(famRef(c), { [`members.${uid}`]: member })
+            batch.set(pointerRef(uid), { code: c }, { merge: true })
+            await batch.commit()
         },
         [uid],
     )
 
     const leave = useCallback(async () => {
         if (!code) return
-        await updateDoc(famRef(code), { [`members.${uid}`]: deleteField() })
-        await setDoc(pointerRef(uid), { code: deleteField() }, { merge: true })
+        const batch = writeBatch(db)
+        batch.update(famRef(code), { [`members.${uid}`]: deleteField() })
+        batch.set(pointerRef(uid), { code: deleteField() }, { merge: true })
+        await batch.commit()
     }, [uid, code])
 
     const joinGlobal = useCallback(
         async (member: FamilyMember) => {
-            await setDoc(globalUserRef(uid), member)
-            await setDoc(pointerRef(uid), { global: true }, { merge: true })
+            const batch = writeBatch(db)
+            batch.set(globalUserRef(uid), member)
+            batch.set(pointerRef(uid), { global: true }, { merge: true })
+            await batch.commit()
         },
         [uid],
     )
 
     const leaveGlobal = useCallback(async () => {
-        await deleteDoc(globalUserRef(uid))
-        await setDoc(pointerRef(uid), { global: false }, { merge: true })
+        const batch = writeBatch(db)
+        batch.delete(globalUserRef(uid))
+        batch.set(pointerRef(uid), { global: false }, { merge: true })
+        await batch.commit()
     }, [uid])
 
     const addChallenge = useCallback(
@@ -243,28 +250,14 @@ export function useScoreBackfill(uid: string, settings: Settings | null, targets
     useEffect(() => {
         if (!settings || (!targets.code && !targets.global)) return
         const today = todayKey()
-        void fetchDays(uid, addDays(today, -2), today)
-            .then((byKey) =>
-                Promise.all(
-                    Object.entries(byKey).map(([date, day]) =>
-                        publishScore(targets, uid, date, scoreDay(day, settings)),
-                    ),
-                ),
-            )
-            .catch(() => {})
+        for (const offset of [0, -1, -2]) {
+            void publishScore(addDays(today, offset)).catch(() => console.warn('Score refresh failed'))
+        }
     }, [uid, settings, targets])
 }
 
-/** publish a day's score summary — called from the diary after edits */
-export async function publishScore(
-    targets: PublishTargets,
-    uid: string,
-    date: string,
-    score: { points: number; steps: number; breakdown: ScoreDoc['breakdown'] },
-) {
-    const docData: ScoreDoc = { uid, date, ...score, updatedAt: Date.now() }
-    const writes: Promise<void>[] = []
-    if (targets.code) writes.push(setDoc(doc(famRef(targets.code), 'scores', scoreId(uid, date)), docData))
-    if (targets.global) writes.push(setDoc(doc(db, 'globalScores', scoreId(uid, date)), docData))
-    await Promise.all(writes)
+const publish = httpsCallable<{ date: string }, { ok: boolean }>(functions, 'publishScore')
+
+export async function publishScore(date: string): Promise<void> {
+    await publish({ date })
 }

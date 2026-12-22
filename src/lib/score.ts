@@ -1,6 +1,6 @@
-import { totalsOf, goalFor } from './diary'
-import { applyFuel, kcalInRange } from './coach'
-import type { ChallengeMetric, DayDoc, ScoreBreakdown, ScoreDoc, Settings } from '../types'
+import { totalsOf, goalFor } from './diary.js'
+import { applyFuel, kcalInRange } from './coach.js'
+import type { ChallengeMetric, DayDoc, ScoreBreakdown, ScoreDoc, Settings } from '../types.js'
 
 export const STEP_GOAL = 7000
 

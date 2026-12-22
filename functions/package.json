@@ -1,12 +1,14 @@
 {
   "name": "meat-grinder-functions",
   "private": true,
-  "main": "lib/index.js",
+  "type": "module",
+  "main": "lib/functions/src/index.js",
   "engines": {
     "node": "22"
   },
   "scripts": {
     "build": "tsc",
+    "gcp-build": "",
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {

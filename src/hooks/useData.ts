@@ -4,6 +4,8 @@ import {
     doc,
     onSnapshot,
     getDoc,
+    increment,
+    runTransaction,
     setDoc,
     deleteDoc,
     updateDoc,
@@ -14,6 +16,7 @@ import {
     endAt,
     getDocs,
 } from 'firebase/firestore'
+import { saveRecipe } from './useRecipes'
 import { db } from '../lib/firebase'
 import { todayKey } from '../lib/dates'
 import { snapshotOf } from '../lib/diary'
@@ -44,8 +47,15 @@ async function publishLegacyLibrary(uid: string) {
         getDocs(collection(db, 'users', uid, 'recipes')),
     ])
     await Promise.all([
-        ...foods.docs.map((d) => setDoc(doc(db, 'foods', d.id), d.data(), { merge: true })),
-        ...recipes.docs.map((d) => setDoc(doc(db, 'recipes', d.id), d.data(), { merge: true })),
+        ...foods.docs.map((d) =>
+            runTransaction(db, async (tx) => {
+                const ref = doc(foodsCol(), d.id)
+                if ((await tx.get(ref)).exists()) return
+                const { id: _id, used: _used, lastUsed: _lastUsed, ...food } = d.data()
+                tx.set(ref, { ...food, ownerId: uid })
+            }),
+        ),
+        ...recipes.docs.map((d) => saveRecipe({ legacyId: d.id })),
     ])
     await setDoc(libraryFlagRef(uid), { publishedAt: Date.now(), foods: foods.size, recipes: recipes.size })
 }
@@ -105,12 +115,16 @@ export function useFoods(uid: string) {
     useEffect(() => {
         void publishLegacyLibrary(uid).catch(() => {})
         return onSnapshot(query(foodsCol(), orderBy('name')), (snap) => {
-            setFoods(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Food))
+            setFoods(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Food))
         })
     }, [uid])
 
-    const addFood = (food: Omit<Food, 'id'>) => setDoc(doc(foodsCol()), food)
-    const updateFood = (id: string, food: Partial<Food>) => updateDoc(doc(foodsCol(), id), food)
+    const addFood = (food: Omit<Food, 'id'>) => setDoc(doc(foodsCol()), { ...food, ownerId: uid })
+    const updateFood = (id: string, food: Partial<Food>) =>
+        updateDoc(
+            doc(foodsCol(), id),
+            food.used !== undefined ? { used: increment(1), lastUsed: Date.now() } : food,
+        )
     const deleteFood = (id: string) => deleteDoc(doc(foodsCol(), id))
 
     return { foods, addFood, updateFood, deleteFood }

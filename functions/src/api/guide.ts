@@ -95,7 +95,7 @@ export const APP_GUIDE = `# How Meat Grinder works (for AI coaches)
 - Every write returns updated totals, goal (incl. endurance fuel) and remaining — coach on it.
 
 ## Library hygiene (libraryAudit / libraryApply)
-The shared library accumulates duplicates and label-typo macros. libraryAudit returns every
+Only the creator may change or remove a shared item. Older items without an owner are read-only. The shared library accumulates duplicates and label-typo macros. libraryAudit returns every
 food with a computed kcal-vs-macros drift (4/4/9 + 7×alcohol), duplicate-name groups and
 missing-macro flags, plus recipes with incomplete ingredients. Your job: verify branded items
 (e.g. "USN BlueLab Whey", "Lancewood yoghurt") against label knowledge, then PRESENT a
@@ -103,7 +103,7 @@ cleanup plan to the user — which macro corrections, which duplicate merges, wh
 and only call libraryApply AFTER they explicitly confirm. Merges/deletes never touch diaries
 (entries bake macros in at log time). Macro corrections may set retrofitDiaries=true to also
 rewrite diary entries logged from that food (matched by exact name, rescaled by the logged
-amount) across ALL users — state this clearly when asking for confirmation.
+amount) in the signed-in user’s own diary only — state this clearly when asking for confirmation.
 
 ## Judging a day fairly
 Use the day's OWN goal from getDay (it includes the frozen snapshot + endurance fuel).

@@ -45,7 +45,18 @@ jobs:
           NODE
       - run: npm run build
       - run: npm run build --prefix functions
+      - run: node -e "import('./functions/lib/functions/src/index.js')"
       - run: npm test --prefix functions
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Verify Firestore rules and server authorization
+        env:
+          GCLOUD_PROJECT: demo-meat-grinder
+        run: >-
+          npx --yes firebase-tools@15.15.0 emulators:exec --project demo-meat-grinder
+          --only firestore "functions/node_modules/.bin/tsx --test functions/test/security.emulator.ts"
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

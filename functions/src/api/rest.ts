@@ -1,4 +1,4 @@
-import { onRequest } from 'firebase-functions/v2/https'
+import { HttpsError, onRequest } from 'firebase-functions/v2/https'
 import { logger } from 'firebase-functions'
 import { REGION } from '../firebase.js'
 import { syncIfStale } from '../garmin.js'
@@ -126,8 +126,9 @@ export const api = onRequest({ region: REGION, memory: '256MiB', timeoutSeconds:
                 return
             }
             try {
-                res.json(await exerciseUpdate(id, changes))
+                res.json(await exerciseUpdate(uid, id, changes))
             } catch (e) {
+                if (e instanceof HttpsError) throw e
                 res.status(400).json({ error: (e as Error).message })
             }
             return
@@ -192,6 +193,7 @@ export const api = onRequest({ region: REGION, memory: '256MiB', timeoutSeconds:
             try {
                 res.json(await recipeUpdate(uid, recipeIdMatch[1], body))
             } catch (e) {
+                if (e instanceof HttpsError) throw e
                 res.status(400).json({ error: (e as Error).message })
             }
         } else if (req.method === 'POST' && path === '/body') {
@@ -247,6 +249,7 @@ export const api = onRequest({ region: REGION, memory: '256MiB', timeoutSeconds:
             try {
                 res.json(await foodUpdate(uid, foodIdMatch[1], body))
             } catch (e) {
+                if (e instanceof HttpsError) throw e
                 res.status(400).json({ error: (e as Error).message })
             }
         } else if (req.method !== 'GET') {
@@ -275,7 +278,11 @@ export const api = onRequest({ region: REGION, memory: '256MiB', timeoutSeconds:
         } else {
             res.status(404).json({ error: 'Unknown endpoint. See /api/openapi.json' })
         }
-    } catch {
+    } catch (error) {
+        if (error instanceof HttpsError) {
+            res.status(error.httpErrorCode.status).json({ error: error.message })
+            return
+        }
         res.status(500).json({ error: 'Internal server error' })
     }
 })

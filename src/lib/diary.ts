@@ -1,4 +1,4 @@
-import type { BodyLog, DayDoc, Entry, GoalSnapshot, Macros, Settings, Workout } from '../types'
+import type { BodyLog, DayDoc, Entry, GoalSnapshot, Macros, Settings, Workout } from '../types.js'
 
 export const snapshotOf = (s: Settings): GoalSnapshot => ({
     trainingEnabled: s.trainingEnabled,

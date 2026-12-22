@@ -1,4 +1,6 @@
-import { db } from '../firebase.js'
+import { onCall, HttpsError } from 'firebase-functions/v2/https'
+import { itemId, ownedItem } from './ownership.js'
+import { db, REGION } from '../firebase.js'
 import * as crypto from 'crypto'
 import { type Macros, round } from './day.js'
 import { type LogFoodInput, logFood } from './diary.js'
@@ -22,6 +24,7 @@ interface RecipeSection {
 }
 
 const rnum = (v: unknown): number | null => {
+    if (v == null) return null
     const n = Number(v)
     return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null
 }
@@ -54,7 +57,7 @@ const sanitizeRecipe = (input: Record<string, unknown>) => {
                         name: String(io.name ?? '')
                             .trim()
                             .slice(0, 120),
-                        qty: Math.max(0, Number(io.qty) || 0),
+                        qty: Math.min(100000, Math.max(0, Number(io.qty) || 0)),
                         unit:
                             String(io.unit ?? '')
                                 .trim()
@@ -74,7 +77,7 @@ const sanitizeRecipe = (input: Record<string, unknown>) => {
         emoji: input.emoji ? String(input.emoji).slice(0, 8) : null,
         portions: Math.min(64, Math.max(1, Math.round(Number(input.portions) || 1))),
         // weighed cooked batch — unlocks logging by grams; estimated from ingredients when absent
-        batchGrams: Number(input.batchGrams) > 0 ? Math.round(Number(input.batchGrams)) : null,
+        batchGrams: Number(input.batchGrams) > 0 ? Math.min(1000000, Math.round(Number(input.batchGrams))) : null,
         sections,
         notes: input.notes ? String(input.notes).slice(0, 2000) : null,
     }
@@ -177,6 +180,7 @@ export const recipesPayload = async (uid: string, q: string) => {
 }
 
 export const recipeGet = async (uid: string, id: string) => {
+    itemId(id)
     let snap = await db.doc(`recipes/${id}`).get()
     if (!snap.exists) snap = await db.doc(`users/${uid}/recipes/${id}`).get()
     if (!snap.exists) throw new Error(`No recipe with id ${id} — use searchRecipes first`)
@@ -186,25 +190,41 @@ export const recipeGet = async (uid: string, id: string) => {
 export const recipeCreate = async (uid: string, input: Record<string, unknown>) => {
     const data = sanitizeRecipe(input)
     const ref = db.collection('recipes').doc()
-    await ref.set({ ...data, createdAt: Date.now(), updatedAt: Date.now() })
+    await ref.create({ ...data, ownerId: uid, createdAt: Date.now(), updatedAt: Date.now() })
     return { ok: true, id: ref.id, recipe: data }
 }
 
 export const recipeUpdate = async (uid: string, id: string, input: Record<string, unknown>) => {
-    let ref = db.doc(`recipes/${id}`)
-    if (!(await ref.get()).exists && (await db.doc(`users/${uid}/recipes/${id}`).get()).exists)
-        ref = db.doc(`users/${uid}/recipes/${id}`)
-    const snap = await ref.get()
-    if (!snap.exists) throw new Error(`No recipe with id ${id}`)
-    // full-shape update: the AI sends the complete corrected recipe
-    const data = sanitizeRecipe({ ...(snap.data() as Record<string, unknown>), ...input })
-    await ref.set({
-        ...data,
-        createdAt: (snap.data() as { createdAt?: number }).createdAt ?? Date.now(),
-        updatedAt: Date.now(),
-    })
+    const snap = await ownedItem(uid, 'recipes', id)
+    const data = sanitizeRecipe({ ...snap.data(), ...input })
+    await snap.ref.update({ ...data, updatedAt: Date.now() }, { lastUpdateTime: snap.updateTime })
     return { ok: true, id, recipe: data }
 }
+
+export const saveRecipe = onCall({ region: REGION }, async (req) => {
+    if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
+    const uid = req.auth.uid
+    const { id, recipe, legacyId } = req.data ?? {}
+    if (legacyId !== undefined) {
+        const ref = db.collection('recipes').doc(itemId(legacyId))
+        await db.runTransaction(async (tx) => {
+            if ((await tx.get(ref)).exists) return
+            const legacy = await tx.get(db.doc(`users/${uid}/recipes/${ref.id}`))
+            if (!legacy.exists) throw new HttpsError('not-found', 'Recipe not found.')
+            tx.create(ref, {
+                ...sanitizeRecipe(legacy.data() ?? {}),
+                ownerId: uid,
+                createdAt: legacy.get('createdAt') ?? Date.now(),
+                updatedAt: Date.now(),
+            })
+        })
+        return { id: ref.id }
+    }
+    if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe)) {
+        throw new HttpsError('invalid-argument', 'Recipe required.')
+    }
+    return id === undefined ? recipeCreate(uid, recipe) : recipeUpdate(uid, itemId(id), recipe)
+})
 
 /** log a recipe by portions OR grams — macros from the dish totals */
 export const logRecipe = async (

@@ -43,7 +43,7 @@ export default function Library({ uid, settings, ...foodsApi }: FoodsApi & { uid
                 ))}
             </div>
             {view === 'foods' ? (
-                <FoodsList {...foodsApi} />
+                <FoodsList uid={uid} {...foodsApi} />
             ) : (
                 <Recipes uid={uid} settings={settings} api={recipesApi} />
             )}
@@ -51,7 +51,8 @@ export default function Library({ uid, settings, ...foodsApi }: FoodsApi & { uid
     )
 }
 
-function FoodsList({ foods, addFood, updateFood, deleteFood }: FoodsApi) {
+function FoodsList({ uid, foods, addFood, updateFood, deleteFood }: FoodsApi & { uid: string }) {
+    const [error, setError] = useState(false)
     const [search, setSearch] = useState('')
     const [editing, setEditing] = useState<Food | 'new' | null>(null)
 
@@ -89,6 +90,11 @@ function FoodsList({ foods, addFood, updateFood, deleteFood }: FoodsApi) {
                 </div>
             </div>
 
+            {error && (
+                <p role="alert" className="text-over">
+                    Could not save the library change. Check the values and try again.
+                </p>
+            )}
             {filtered.length === 0 && (
                 <Panel className="p-8 text-center text-sm text-mist">
                     {foods.length === 0 ? 'No foods yet. Add your staples — values per 100g.' : 'No match.'}
@@ -111,14 +117,19 @@ function FoodsList({ foods, addFood, updateFood, deleteFood }: FoodsApi) {
                                 {f.serving && isPer100(f.unit) ? ` · serving ${f.serving}${f.unit || 'g'}` : ''}
                             </div>
                         </div>
-                        <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                            <button onClick={() => setEditing(f)} className="p-1.5 text-mist hover:text-bone">
-                                <Pencil className="size-4" />
-                            </button>
-                            <button onClick={() => deleteFood(f.id)} className="p-1.5 text-mist hover:text-over">
-                                <Trash className="size-4" />
-                            </button>
-                        </div>
+                        {f.ownerId === uid && (
+                            <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+                                <button onClick={() => setEditing(f)} className="p-1.5 text-mist hover:text-bone">
+                                    <Pencil className="size-4" />
+                                </button>
+                                <button
+                                    onClick={() => void deleteFood(f.id).catch(() => setError(true))}
+                                    className="p-1.5 text-mist hover:text-over"
+                                >
+                                    <Trash className="size-4" />
+                                </button>
+                            </div>
+                        )}
                     </div>
                 ))}
             </div>
@@ -126,10 +137,16 @@ function FoodsList({ foods, addFood, updateFood, deleteFood }: FoodsApi) {
             {editing && (
                 <FoodForm
                     initial={editing === 'new' ? EMPTY : editing}
-                    onSave={(data) => {
-                        if (editing === 'new') addFood(data)
-                        else updateFood(editing.id, data)
-                        setEditing(null)
+                    onSave={async (data) => {
+                        setError(false)
+                        try {
+                            if (editing === 'new') await addFood(data)
+                            else await updateFood(editing.id, data)
+                            setEditing(null)
+                        } catch {
+                            setError(true)
+                            setEditing(null)
+                        }
                     }}
                     onClose={() => setEditing(null)}
                 />

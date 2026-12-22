@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, query, orderBy } from 'firebase/firestore'
-import { db } from '../lib/firebase'
+import { httpsCallable } from 'firebase/functions'
+import { db, functions } from '../lib/firebase'
 import { todayKey } from '../lib/dates'
 import { defaultMealNow } from '../lib/meals'
 import { snapshotOf } from '../lib/diary'
@@ -9,6 +10,12 @@ import type { DayDoc, Entry, Macros, Recipe, Settings } from '../types'
 // shared library — same collection for every user (legacy personal recipes
 // are published into it once by publishLegacyLibrary in useData)
 const recipesCol = (_uid: string) => collection(db, 'recipes')
+
+type Draft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'ownerId'>
+export const saveRecipe = httpsCallable<{ recipe: Draft; id?: string } | { legacyId: string }, { id: string }>(
+    functions,
+    'saveRecipe',
+)
 
 export function useRecipes(uid: string) {
     const [recipes, setRecipes] = useState<Recipe[]>([])
@@ -19,14 +26,10 @@ export function useRecipes(uid: string) {
         })
     }, [uid])
 
-    const addRecipe = async (data: Omit<Recipe, 'id' | 'createdAt' | 'updatedAt'>) => {
-        const ref = doc(recipesCol(uid))
-        await setDoc(ref, { ...data, createdAt: Date.now(), updatedAt: Date.now() })
-        return ref.id
+    const addRecipe = async (recipe: Draft) => (await saveRecipe({ recipe })).data.id
+    const updateRecipe = async (id: string, recipe: Draft) => {
+        await saveRecipe({ id, recipe })
     }
-
-    const updateRecipe = (id: string, data: Omit<Recipe, 'id' | 'createdAt' | 'updatedAt'>) =>
-        setDoc(doc(recipesCol(uid), id), { ...data, updatedAt: Date.now() }, { merge: true })
 
     const deleteRecipe = (id: string) => deleteDoc(doc(recipesCol(uid), id))
 

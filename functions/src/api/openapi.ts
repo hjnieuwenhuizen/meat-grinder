@@ -1223,7 +1223,7 @@ export const openApiSchema = (host: string, pathKey: string | null = null) => ({
             post: {
                 operationId: 'libraryApply',
                 summary:
-                    'Apply a user-CONFIRMED library cleanup: update food macros/names, merge duplicates (keepId wins, removeIds deleted), delete junk. retrofitDiaries=true also rewrites diary entries logged from corrected foods across all users — requires explicit user consent.',
+                    'Only change items the caller created. Apply a user-CONFIRMED library cleanup: update food macros/names, merge duplicates (keepId wins, removeIds deleted), delete junk. retrofitDiaries=true also rewrites diary entries logged from corrected foods in the signed-in user’s own diary only — requires explicit user consent.',
                 requestBody: {
                     required: true,
                     content: {

@@ -17,6 +17,7 @@ const fmt = (m: Macros) =>
     `${Math.round(m.kcal)} kcal · P ${Math.round(m.protein)} · C ${Math.round(m.carbs)} · F ${Math.round(m.fat)}`
 
 export default function Recipes({ uid, settings, api }: { uid: string; settings: Settings; api: RecipesApi }) {
+    const [error, setError] = useState(false)
     const { recipes, addRecipe, updateRecipe, deleteRecipe } = api
     const [search, setSearch] = useState('')
     const [viewing, setViewing] = useState<Recipe | null>(null)
@@ -58,6 +59,11 @@ export default function Recipes({ uid, settings, api }: { uid: string; settings:
                 then <b className="text-bone">Import JSON</b> with what it returns.
             </p>
 
+            {error && (
+                <p role="alert" className="text-over">
+                    Could not save the recipe change. Please try again.
+                </p>
+            )}
             {filtered.length === 0 && (
                 <Panel className="p-8 text-center text-sm text-mist">
                     {recipes.length === 0
@@ -90,17 +96,22 @@ export default function Recipes({ uid, settings, api }: { uid: string; settings:
                                     )}
                                 </div>
                             </button>
-                            <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                                <button onClick={() => setEditing(r)} className="p-1.5 text-mist hover:text-bone">
-                                    <Pencil className="size-4" />
-                                </button>
-                                <button
-                                    onClick={() => deleteRecipe(r.id)}
-                                    className="p-1.5 text-mist hover:text-over"
-                                >
-                                    <Trash className="size-4" />
-                                </button>
-                            </div>
+                            {r.ownerId === uid && (
+                                <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+                                    <button
+                                        onClick={() => setEditing(r)}
+                                        className="p-1.5 text-mist hover:text-bone"
+                                    >
+                                        <Pencil className="size-4" />
+                                    </button>
+                                    <button
+                                        onClick={() => void deleteRecipe(r.id).catch(() => setError(true))}
+                                        className="p-1.5 text-mist hover:text-over"
+                                    >
+                                        <Trash className="size-4" />
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )
                 })}
@@ -122,8 +133,8 @@ export default function Recipes({ uid, settings, api }: { uid: string; settings:
                 <RecipeForm
                     initial={editing === 'new' ? null : editing}
                     onSave={(data) => {
-                        if (editing === 'new') void addRecipe(data)
-                        else void updateRecipe(editing.id, data)
+                        if (editing === 'new') void addRecipe(data).catch(() => setError(true))
+                        else void updateRecipe(editing.id, data).catch(() => setError(true))
                         setEditing(null)
                     }}
                     onClose={() => setEditing(null)}
@@ -132,7 +143,7 @@ export default function Recipes({ uid, settings, api }: { uid: string; settings:
             {importing && (
                 <ImportModal
                     onImport={(data) => {
-                        void addRecipe(data)
+                        void addRecipe(data).catch(() => setError(true))
                         setImporting(false)
                     }}
                     onClose={() => setImporting(false)}
@@ -178,14 +189,16 @@ function RecipeView({
                         </button>
                     ))}
                 </div>
-                <button
-                    type="button"
-                    onClick={onEdit}
-                    className="p-1.5 text-mist hover:text-bone"
-                    title="Edit recipe"
-                >
-                    <Pencil className="size-4" />
-                </button>
+                {recipe.ownerId === uid && (
+                    <button
+                        type="button"
+                        onClick={onEdit}
+                        className="p-1.5 text-mist hover:text-bone"
+                        title="Edit recipe"
+                    >
+                        <Pencil className="size-4" />
+                    </button>
+                )}
             </div>
 
             {tab === 'recipe' && (
