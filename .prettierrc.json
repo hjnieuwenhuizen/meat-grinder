@@ -1,0 +1,10 @@
+{
+  "tabWidth": 4,
+  "useTabs": false,
+  "singleQuote": true,
+  "semi": false,
+  "printWidth": 115,
+  "overrides": [
+    { "files": ["*.json", "*.yml", "*.yaml"], "options": { "tabWidth": 2 } }
+  ]
+}

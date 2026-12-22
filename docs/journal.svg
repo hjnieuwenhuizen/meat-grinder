@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="448" viewBox="0 0 1200 448" role="img" aria-labelledby="title desc">
+    <title id="title">Meat Grinder</title>
+    <desc id="desc">A training journal for nutrition and recovery. A sample day shows 460 calories and 28 grams of protein left.</desc>
+    <defs>
+        <radialGradient id="light" cx=".82" cy=".48" r=".68">
+            <stop stop-color="#16432e"/>
+            <stop offset="1" stop-color="#0b100e"/>
+        </radialGradient>
+        <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+            <path d="M0 0H32M0 0V32" fill="none" stroke="#8dedb3" stroke-width="1" opacity=".1"/>
+        </pattern>
+        <pattern id="ticks" width="11" height="14" patternUnits="userSpaceOnUse">
+            <rect width="8" height="14" fill="#f5b942"/>
+        </pattern>
+        <path id="r" fill-rule="evenodd" d="M0 100V0H49Q65 0 65 17V42Q65 54 55 57L67 100H42L32 62H24V100ZM24 19V43H37Q42 43 42 38V24Q42 19 37 19Z"/>
+        <path id="e" d="M0 0H56V20H24V39H52V59H24V80H56V100H0Z"/>
+        <g id="contours" fill="none" stroke="#35e07c">
+            <ellipse rx="244" ry="288"/><ellipse rx="228" ry="288"/><ellipse rx="212" ry="288"/>
+            <ellipse rx="196" ry="288"/><ellipse rx="180" ry="288"/><ellipse rx="164" ry="288"/>
+            <ellipse rx="148" ry="288"/><ellipse rx="132" ry="288"/><ellipse rx="116" ry="288"/>
+            <ellipse rx="100" ry="288"/><ellipse rx="84" ry="288"/><ellipse rx="68" ry="288"/>
+            <ellipse rx="52" ry="288"/><ellipse rx="36" ry="288"/><ellipse rx="20" ry="288"/>
+        </g>
+        <clipPath id="cover"><rect width="1200" height="448" rx="24"/></clipPath>
+    </defs>
+    <g clip-path="url(#cover)" font-family="Arial, Helvetica, sans-serif">
+        <rect width="1200" height="448" fill="url(#light)"/>
+        <rect x="510" width="690" height="448" fill="url(#grid)"/>
+        <use xlink:href="#contours" opacity=".41" transform="translate(911 225) rotate(-39) scale(1.28 1.1)"/>
+        <path transform="translate(66 52) scale(1.35)" fill="#35e07c" d="M6 0h6L6 20H0zM14 0h6l-4 13h-6zM22 0h6l-6 20h-6z"/>
+        <text x="122" y="72" fill="#c0d6c9" font-size="16" letter-spacing="3.8" font-weight="bold">TRAINING JOURNAL</text>
+        <g transform="translate(94 105) skewX(-9) scale(1.13 1.11)" fill="#edf5ed">
+            <path d="M0 100V0H31L43 51 55 0H86V100H64V46L52 100H34L22 46V100Z"/>
+            <use xlink:href="#e" x="93"/>
+            <path fill-rule="evenodd" d="M151 100L172 0H207L226 100H201L199 82H177L174 100ZM180 64H196L188 20Z"/>
+            <path d="M218 0H286V21H264V100H240V21H218Z"/>
+        </g>
+        <g transform="translate(75 225) skewX(-9) scale(1.13 1.11)" fill="#35e07c">
+            <path d="M20 0H48Q66 0 66 18V34H42V23Q42 19 38 19H29Q24 19 24 24V76Q24 81 29 81H38Q43 81 43 76V61H33V43H66V82Q66 100 48 100H20Q0 100 0 82V18Q0 0 20 0Z"/>
+            <use xlink:href="#r" x="73"/>
+            <path d="M146 0H170V100H146ZM177 100V0H201L223 53V0H245V100H221L199 47V100Z"/>
+            <path fill-rule="evenodd" d="M252 0H297Q319 0 319 21V79Q319 100 297 100H252ZM276 20V80H288Q295 80 295 73V27Q295 20 288 20Z"/>
+            <use xlink:href="#e" x="326"/><use xlink:href="#r" x="389"/>
+        </g>
+        <g fill="#bdd1c3" font-size="22" font-weight="bold">
+            <text x="62" y="392">Nutrition</text><text x="213" y="392">Training</text><text x="358" y="392">Recovery</text>
+            <path d="M177 374L169 394M323 374L315 394" stroke="#35e07c" stroke-width="3"/>
+        </g>
+        <g transform="translate(674 46)">
+            <rect x="9" y="13" width="452" height="350" rx="23" opacity=".4"/>
+            <rect width="452" height="350" rx="23" fill="#101713" stroke="#44634e" stroke-width="2"/>
+            <text x="30" y="44" fill="#b4c9bc" letter-spacing="2" font-size="15" font-weight="bold">TODAY</text>
+            <path d="M242 39H251L257 28L266 47L272 39H282" fill="none" stroke="#35e07c" stroke-width="2.5" stroke-linejoin="round"/>
+            <text x="420" y="44" text-anchor="end" fill="#5fe496" font-size="17" font-weight="bold">Morning run</text>
+            <text x="28" y="126" fill="#eef6ef" font-size="83" font-weight="bold" letter-spacing="-5">460</text>
+            <text x="182" y="99" fill="#eef6ef" font-size="24" font-weight="bold">kcal left</text>
+            <text x="182" y="125" fill="#b4c9bc" font-size="18">1,740 of 2,200</text>
+            <rect x="33" y="149" width="389" height="14" fill="#314237"/>
+            <rect x="33" y="149" width="308" height="14" fill="url(#ticks)"/>
+            <g fill="#b4c9bc" font-size="17">
+                <text x="32" y="196">Protein</text><text x="180" y="196">Carbs</text><text x="323" y="196">Fat</text>
+            </g>
+            <g fill="#eef6ef" font-size="24" font-weight="bold">
+                <text x="32" y="227">152 g</text><text x="180" y="227">175 g</text><text x="323" y="227">48 g</text>
+            </g>
+            <rect x="21" y="251" width="410" height="78" rx="13" fill="#35e07c"/>
+            <text x="42" y="279" font-weight="bold" fill="#0b100e" font-size="14" letter-spacing="2">COACH</text>
+            <text x="42" y="309" font-weight="bold" fill="#0b100e" font-size="25">28 g of protein left</text>
+            <circle cx="387" cy="290" r="22" fill="#0b100e"/>
+            <path d="M377 290H397M387 280V300" stroke="#35e07c" stroke-width="3"/>
+        </g>
+    </g>
+</svg>

@@ -1,176 +1,111 @@
+[![Meat Grinder — a training journal for nutrition, workouts and recovery](docs/journal.svg)](https://meat-grinder-88722.web.app/#demo)
+
 <div align="center">
 
-# 🥩 Meat Grinder
+**[Try the interactive demo ↗](https://meat-grinder-88722.web.app/#demo)**　·　[Open the app](https://meat-grinder-88722.web.app)　·　[Read the code](#inside-the-build)　·　[Run locally](#run-locally)
 
-**Grind your macros. Hit your numbers.**
-
-A dark, fast, opinionated macro & calorie tracker — built as a coach, not a food diary.
-
-[**Live app →**](https://meat-grinder-88722.web.app)
-
-![TypeScript](https://img.shields.io/badge/TypeScript-0b0f0d?logo=typescript&logoColor=35e07c)
-![React](https://img.shields.io/badge/React_19-0b0f0d?logo=react&logoColor=35e07c)
-![Vite](https://img.shields.io/badge/Vite_7-0b0f0d?logo=vite&logoColor=35e07c)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_v4-0b0f0d?logo=tailwindcss&logoColor=35e07c)
-![Firebase](https://img.shields.io/badge/Firebase-0b0f0d?logo=firebase&logoColor=35e07c)
-![Capacitor](https://img.shields.io/badge/Capacitor_8-0b0f0d?logo=capacitor&logoColor=35e07c)
-![MCP](https://img.shields.io/badge/MCP_server-0b0f0d?logoColor=35e07c)
-![PWA](https://img.shields.io/badge/PWA-installable-0b0f0d?logo=pwa&logoColor=35e07c)
+[![Validate](https://github.com/hjnieuwenhuizen/meat-grinder/actions/workflows/validate.yml/badge.svg)](https://github.com/hjnieuwenhuizen/meat-grinder/actions/workflows/validate.yml)
+[![Android APK](https://github.com/hjnieuwenhuizen/meat-grinder/actions/workflows/android-apk.yml/badge.svg)](https://github.com/hjnieuwenhuizen/meat-grinder/actions/workflows/android-apk.yml)
+[![Release](https://img.shields.io/github/v/release/hjnieuwenhuizen/meat-grinder?color=35e07c&labelColor=18241c&label=Release)](https://github.com/hjnieuwenhuizen/meat-grinder/releases/latest)
 
 </div>
 
----
+## What fits after a run?
 
-## The philosophy
+You've logged breakfast, a 5 km run, lunch and a snack. You have **460 kcal left** and you're **28 g short of protein**. Which foods in your kitchen would close the gap?
 
-Most trackers drown you in data and reward the wrong things. Meat Grinder is built on three opinions:
+Meat Grinder puts your meals and workouts on one timeline. Coach calculates portions from your food library, checks them against the remaining calories and lets you log one with a tap.
 
-1. **Protein is mandatory.** It's the one number you must hit. Overshooting is a win, never a warning.
-2. **Calories govern the day** — judged against a ±10% band, not a razor edge.
-3. **Carbs and fat are interchangeable energy levers.** They only go red when the *calorie budget* blows, because they trade against each other.
+### Take the demo for a spin
 
-And one hard rule: **exercise never buys food.** Wearable calories are never eaten back 1:1. The one sanctioned exception is the **endurance fueling layer**: when a day's estimated burn clears 400 kcal, the goal grows by 60% of the excess (capped at +1000), added as carbs and labelled — a gym session adds ~0, an 18 km run adds ~670. Runs are estimated from physics (≈1 kcal × kg × km), not the watch's optimistic number.
+[Open the sample journal](https://meat-grinder-88722.web.app/#demo) and try these three edits in order.
 
-## Features
+| | Try this | Watch what changes |
+| :--- | :--- | :--- |
+| **01** | Add the suggested whey isolate | Protein goes from **152 → 180 g**. You have **340 kcal** left. |
+| **02** | Edit the morning run from 5 to 10 km | The target rises from **2,200 → 2,440 kcal**. The extra **240 kcal** appears as endurance fuel. |
+| **03** | Open **Reports** and expand today's log | The day's entries now include the whey and the longer run. Switch to **Monthly** to see the two-week sample history. |
 
-### 🧠 Smart goals — honest by design
-- A four-step wizard (you → lifestyle → diet style → pace) turns Mifflin-St Jeor BMR + a training-free lifestyle factor into macro targets for five diet styles, carnivore to high-carb — protein set separately in g/kg.
-- **Guardrails with no lying**: preset paces prescribe at most a 20% deficit of maintenance (25% hard cap via explicit custom-kcal targets); the displayed kg/week is recomputed from the *actual* post-cap deficit; pace is sanity-checked as %-bodyweight/week; at high BMI protein and the fat floor scale from adjusted bodyweight so no one gets told to eat 280g protein.
-- **Goal snapshots** — every day freezes the goals it was logged under. Retune whenever you like; history never rewrites.
-- **Calibration closes the loop**: Reports compares your weight trend against the food-math and suggests maintenance corrections — the equation starts the plan, the scale finishes it.
+> [!TIP]
+> The demo runs in memory. Explore without signing in, then select **Reset** to restore the sample data.
 
-### 🎯 Diary — the command centre
-- Calorie hero with in-range band, macro rings, and **Today's Mission**: *"Eat 28g more protein. You have 315 kcal remaining."* Mission coaching is context-aware: tight fat budget → go-lean suggestions; short sleep or low training readiness → recovery first; big alcohol night → named, no punishment-cardio nonsense.
-- **Estimated energy balance bar** — your intake plotted against today's actual burn with zones (extreme / weight loss / maintain / gain). Three thresholds, not two: above target but below burn is a *smaller deficit than planned*, never screamed at as "over". Red is reserved for a true surplus.
-- **Fix it** — the protein gap calculator. One tap shows exact portions from *your* foods that close the gap within your remaining calories: `300g chicken breast — +51g P, 264 kcal`. No math.
-- Live **"After adding"** preview while you log — see what any portion does to your day before committing.
-- Meal slots (breakfast → evening snack) with per-meal macro subtotals, drag & drop between slots.
-- **Workouts in the timeline** — push/legs/pull, run, ride, swim, hike, stairs, cardio — with duration, kcal, distance, heart rate, pace, elevation, placed *before or after* the meal you trained around. Logging one flips the day to training goals.
-- **Live gym logging** — capture sets in the gym (exercise, kg, reps, warm-up and to-failure flags) against a shared, self-building exercise library with frecency autocomplete and one-tap "same again". When your watch syncs its strength activity it **merges onto the same card** (duration/kcal/HR attach, never a duplicate). Working volume excludes warm-ups.
-- **Weigh-ins** — weight with optional body fat % and skeletal muscle, feeding the profile and the Reports body trend.
-- **Sleep, steps, resting heart rate** — synced automatically; steps are Garmin-first (watch > phone Health Connect).
-- **Alcohol logged in red with 🍺.** It counts, it shows, no hiding. Tracks grams of pure alcohol per drink.
+## Inside the build
 
-### 🍲 Recipe box
-Sectioned recipes that keep each component's ingredients *and* method together, with per-portion macros. **Cook mode** rescales the whole dish live when you change any ingredient amount; a shopping-list tab with checkboxes; JSON import with a copyable AI prompt so any assistant can digitise a recipe; log a cooked portion straight into today.
+**TypeScript · React 19 · Vite · Tailwind CSS · Firebase · Capacitor**
 
-### ⌚ Garmin auto-sync — the full wellness picture
-Connect your Garmin account in Settings — workouts (with HR, pace, elevation, cadence), sleep, steps and resting HR appear automatically every 3 hours and before every read, plus a 30-day backfill button. Beyond the basics it pulls **sleep score, overnight HRV + status, training readiness, body battery, stress, SpO₂, respiration, intensity minutes, floors and active calories** — shown as Diary pills and fed to the coaching. Steps are read from both Garmin endpoints (daily report *and* live summary) and take the max. Your password is exchanged for session tokens server-side and discarded; manual entries are never overwritten; a visible per-source **sync log** in Settings makes every run debuggable.
+The mobile layout puts logging controls within reach of the daily targets. Desktop keeps the timeline beside Coach so you can see the impact of each edit. Both layouts use the same [journal](src/components/diary/Journal.tsx), whether [Firestore](src/hooks/useData.ts) or the [demo](src/Demo.tsx) supplies the data.
 
-### 📱 Android app + Samsung Health
-A thin Capacitor shell wraps the live web app (web deploys reach the installed app instantly) and adds native Google sign-in plus **Health Connect** steps sync — Samsung Health, Google Fit, any source. The APK builds in GitHub Actions; sideload it, no Play Store required.
+### One workout, two sources
 
-### 🏆 Compete
-Family leaderboards by invite code, an opt-in global board, an **all-time steps race** that never resets, and long-range challenges ("most steps Sep–Dec") across seven metrics. Scoring rewards *consistency against your own goals* — protein hits, in-range days, workouts, sleep, dry days — not who ate least. Leaderboards only ever see published scores, never anyone's diary.
+A strength session can reach the diary twice. You record your sets between lifts. Later, your watch sends a second record with heart rate and duration. The order matters, especially when sync finishes before you put down the weights.
 
-### 🤖 Bring your own AI coach
-- **MCP server** — connect Claude (or any MCP client) via a personal URL from Settings. 20+ tools: goals, days, ranges, foods, recipes, exercises, gym sets, weigh-ins, full diary CRUD.
-- **GPT Actions API** — the same tools as REST + OpenAPI for custom GPTs (`/api/openapi.json`, keyed no-auth variant included). *"Log 2 scoops whey at lunch"* or *"bench 4×8 at 80"* → done, with updated totals in the reply.
-- **`how_the_app_works`** — a built-in manual (also public at `/api/guide`) that teaches any AI the goal model, snapshot semantics, fueling rules and coaching etiquette before it opens its mouth.
-- **Library hygiene endpoints** — an AI can audit the shared library (kcal-vs-macro drift, duplicates, label typos on branded items), present you a cleanup plan, and apply it after your confirmation — optionally retro-correcting diary entries logged from a fixed food without touching anything else.
-- **Copy for LLM** — every view has a one-tap markdown export for any chat with no integrations.
-
-### 🍗 Shared library
-Foods, recipes and exercises live in **one shared library** — anything any user adds is available to everyone, with personal legacy data auto-published once. Diary entries bake macros in at log time, so a library edit never rewrites anyone's history.
-
-### 📊 Reports that reward consistency
-- Weekly & monthly: averages (kcal, protein, sleep, steps, resting HR), calories-vs-goal chart (same three-threshold colours as the diary), expandable per-day logs with workouts and sets.
-- **Energy balance panel** — per-day eaten-vs-burn bars over logged days only (an unlogged day is missing data, not a deficit), with the implied weight change.
-- **Body trend** — weigh-in dots with a 7-day rolling average, and the calibration verdict: does the scale agree with the food-math?
-- **Compliance grid** — ✓/✕ per day for protein and calories, plus a training row. Habit score, not scale drama.
-
-### 📲 Installable PWA
-Add to home screen, auto-updating, safe-area aware, built mobile-first — with proper desktop layouts too.
-
-## Stack
-
-| Layer | Choice |
-|---|---|
-| Language | TypeScript (strict) — app and Cloud Functions |
-| UI | React 19, Tailwind CSS v4, custom dark theme |
-| Build | Vite 7 + `vite-plugin-pwa` (auto-updating service worker) |
-| Auth | Firebase Auth (Google sign-in; native account sheet in the Android shell) |
-| Data | Cloud Firestore, owner-only security rules |
-| Backend | Cloud Functions v2 — Garmin sync, MCP server, GPT Actions REST API |
-| Android | Capacitor 8 shell + Health Connect, APK via GitHub Actions |
-| Hosting | Firebase Hosting |
-
-**No state library, no component kit, no CSS framework beyond Tailwind.** ~20 source files, one shared type model ([`src/types.ts`](src/types.ts)).
-
-## Data model
-
-```
-users/{uid}/
-  meta/settings          goals (rest + training day) + profile (the wizard's inputs)
-  meta/garmin            Garmin sync status · meta/garminTokens (server-managed)
-  meta/garminLog|healthLog  visible sync trails (last 20 runs per source)
-  meta/mcp               personal LLM key · meta/family (compete membership)
-  meta/library           one-time shared-library migration flag
-  foods/{id} (legacy)    personal foods, kept readable forever
-  days/{yyyy-mm-dd}      the diary: entries[], workouts[] (with sets),
-                         training, sleep, steps, garmin wellness, body,
-                         goals snapshot (frozen at log time)
-foods/{id}               SHARED food library — per-100g/ml or per-scoop/unit,
-                         frecency, alcohol flag + grams
-recipes/{id}             SHARED recipes — sections (ingredients + method), portions
-exercises/{slug}         SHARED self-building exercise library, frecency-ranked
-families/{code}          compete groups: members, scores, challenges
-globalUsers, globalScores  opt-in global leaderboard
-garminUsers/{uid}        sync registry · mcpKeys/{key} LLM key index (server-only)
+```mermaid
+flowchart LR
+    A["Manual log<br/>Exercises · sets · reps"] --> C{"Matching<br/>session?"}
+    B["Garmin sync<br/>Duration · heart rate"] --> C
+    C -->|Yes| D["One workout<br/>Sets and watch metrics"]
+    C -->|No| E["Keep sessions separate"]
+    style D fill:#173c29,stroke:#35e07c,color:#e9f1ec
 ```
 
-Entries are **denormalized** — macros are baked in at log time, so editing a library food never rewrites history. Leaderboards only ever see published daily scores, never the diary itself.
+The [matching logic](functions/src/merge.ts) preserves manual sets and uses the Garmin activity ID to recognise repeat imports. When the watch arrives first, the [logging API](functions/src/api/workouts.ts) can attach sets to the existing session. [Tests cover both arrival orders](functions/test/merge.test.ts).
 
-## Run your own
+### Three decisions behind the numbers
 
-The repo carries no project config — you point it at your own Firebase project.
+| Decision | Implementation |
+| :--- | :--- |
+| **Keep portions practical** | [Coach](src/lib/portions.ts) rounds the portion needed for protein up and the affordable portion down. It handles grams, millilitres, scoops and individual items. |
+| **Give long runs partial credit** | With a profile, [the fuel calculation](src/lib/coach.ts) adds 60% of estimated exercise energy above 400 kcal as carbs, rounded to 10 kcal and capped at 1,000. For the demo, an 80 kg runner covering 10 km gets `(800 − 400) × 0.6 = 240 kcal`. |
+| **Keep historical totals stable** | [Diary entries](src/lib/diary.ts) store their macros at log time. A day's first write captures its targets. Editing a library item or changing a plan leaves earlier logs intact. |
 
-**1. Create a Firebase project** at [console.firebase.google.com](https://console.firebase.google.com), then enable:
-- **Authentication** → Sign-in method → **Google**
-- **Firestore** (production mode — the rules in this repo lock data to its owner)
+One Firestore document per day keeps reads simple. Concurrent edits to the same array can still conflict. Separate entry documents would narrow that risk at the cost of more reads and more complex daily totals.
 
-**2. Register a web app** (Project settings → Your apps → Web) and copy its config:
+<details>
+<summary><strong>Explore the integrations and privacy boundaries</strong></summary>
 
-```bash
-git clone https://github.com/hjnieuwenhuizen/meat-grinder.git && cd meat-grinder
-npm install
-cp .env.example .env.local        # paste your Firebase web config values here
+- **[Garmin](functions/src/garmin.ts) and [Health Connect](src/hooks/useHealth.ts)** supply activity and recovery data. Watch steps take precedence over phone steps, with legacy entries as a fallback.
+- **[Recipes](src/components/Recipes.tsx)** scale ingredients as you cook. Log a portion or weigh the cooked serving.
+- **[Compete](src/hooks/useFamily.ts)** reads published scores for family and opt-in global boards. The [Firestore rules](firestore.rules) keep diary and profile documents private. Signed-in accounts share food, recipe and exercise libraries.
+- **[MCP](functions/src/mcp.ts) and [REST](functions/src/api/rest.ts)** call the same diary, workout and library operations. The [OpenAPI schema](functions/src/api/openapi.ts) describes the HTTP interface. Personal keys grant read and write access. Prefer the `X-API-Key` header and keep keys out of screenshots and logs.
+- **[Android](capacitor.config.ts)** loads the hosted PWA in a Capacitor shell with native Google sign-in and Health Connect access.
+
+</details>
+
+## Run locally
+
+Use Node.js 22. The demo works without a Firebase project.
+
+```sh
+git clone https://github.com/hjnieuwenhuizen/meat-grinder.git
+cd meat-grinder
+npm ci
+npm run dev
 ```
 
-**3. Link the Firebase CLI to your project:**
+Open [localhost:5173/#demo](http://localhost:5173/#demo).
 
-```bash
-npm i -g firebase-tools
-firebase login
-firebase use --add                # select your project → creates your .firebaserc
+<details>
+<summary><strong>Enable Google sign-in, Firestore and Cloud Functions</strong></summary>
+
+1. Copy [`.env.example`](.env.example) to `.env.local` and fill in your Firebase web app settings.
+2. Enable Google sign-in and create a Firestore database. Use `firebase use --add` to link your own project and deploy the [access rules](firestore.rules) before adding user data.
+3. Run `npm ci --prefix functions` for Garmin, MCP and REST. Restart Vite after changing environment variables.
+
+Keep the local project mapping and credentials out of Git. A web build without Firebase configuration only offers the demo.
+
+</details>
+
+<details>
+<summary><strong>Formatting, tests and release builds</strong></summary>
+
+[EditorConfig](.editorconfig) and [Prettier](.prettierrc.json) use four spaces for source files. To format one file and run the [journal regression tests](functions/test/journal.test.ts) with backend dependencies installed, use
+
+```sh
+npx prettier --write src/lib/portions.ts
+cd functions
+npx tsx --test test/journal.test.ts
 ```
 
-**4. Run and ship:**
+[CI](.github/workflows/validate.yml) checks formatting, compiles the PWA and Cloud Functions, and runs the tests. On `main`, it reads the public Firebase configuration from the Hosting site configured in Capacitor and packages the build outputs. The [Android workflow](.github/workflows/android-apk.yml) builds a debug APK separately.
 
-```bash
-npm run dev                                        # local dev
-npm run build
-firebase deploy --only hosting,firestore:rules     # live
-```
-
-**5. Backend features (optional)** — Garmin sync, MCP server and the GPT Actions API need the Blaze plan (free at this scale):
-
-```bash
-firebase deploy --only functions
-```
-
-Users connect Garmin in-app (Settings → Garmin). Garmin rate-limits logins from cloud IPs, so a rejected connect is saved and retried automatically every sync cycle (credentials are deleted the moment login succeeds). Impatient users can generate tokens locally with the script the app serves at `/garmin-token.mjs`.
-
-**6. Android APK (optional)** — register an Android app in Firebase (`com.meatgrinder.app` → your own id), drop `google-services.json` into `android/app/`, add your keystore SHA-1, and the [GitHub Action](.github/workflows/android-apk.yml) builds the APK on every push.
-
-## Design notes
-
-- Palette: charcoal ink `#0b0f0d`, bone text, **grind green `#35e07c`** — with amber/coral reserved for meaning (under / over), never decoration.
-- Space Grotesk throughout; tabular numerals for every number that changes.
-- Colour is the coaching language: the app tells you how the day is going before you read a single digit.
-
----
-
-<div align="center">
-Built with 🥩 and an unreasonable amount of chicken breast.
-</div>
+</details>

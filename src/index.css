@@ -1,58 +1,109 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink: #0b0f0d;
-  --color-panel: #111713;
-  --color-raise: #17201a;
-  --color-edge: #223027;
-  --color-mist: #7e9488;
-  --color-bone: #e9f1ec;
+    --color-ink: #0b0f0d;
+    --color-panel: #121a16;
+    --color-raise: #17201a;
+    --color-edge: #29382f;
+    --color-mist: #a0b1a6;
+    --color-bone: #e9f1ec;
 
-  --color-grind: #35e07c;
-  --color-grind-soft: #1a3d29;
+    --color-grind: #35e07c;
+    --color-grind-soft: #1a3d29;
 
-  --color-protein: #35e07c;
-  --color-carbs: #f5b942;
-  --color-fat: #ff8a70;
-  --color-over: #ff6b5e;
+    --color-protein: #35e07c;
+    --color-carbs: #f5b942;
+    --color-fat: #ff8a70;
+    --color-over: #ff6b5e;
 }
 
 html {
-  background: var(--color-ink);
-  color-scheme: dark;
+    background: var(--color-ink);
+    color-scheme: dark;
 }
 
 body {
-  font-family: var(--font-sans);
-  color: var(--color-bone);
-  background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(53, 224, 124, 0.07), transparent 60%),
-    var(--color-ink);
-  min-height: 100dvh;
+    font-family: var(--font-sans);
+    color: var(--color-bone);
+    background:
+        radial-gradient(1200px 600px at 80% -10%, rgba(53, 224, 124, 0.07), transparent 60%), var(--color-ink);
+    min-height: 100dvh;
 }
 
 ::selection {
-  background: rgba(53, 224, 124, 0.3);
+    background: rgba(53, 224, 124, 0.3);
 }
 
-input[type="number"]::-webkit-outer-spin-button,
-input[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
-input[type="number"] {
-  -moz-appearance: textfield;
-  appearance: textfield;
+input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
 }
 
 button,
-[role="button"],
-label:has(input[type="checkbox"]) {
-  cursor: pointer;
+[role='button'],
+label:has(input[type='checkbox']) {
+    cursor: pointer;
 }
 
 button:disabled {
-  cursor: not-allowed;
+    cursor: not-allowed;
+}
+.app-shell {
+    @apply mx-auto max-w-3xl px-4 pb-28 md:pb-10 lg:max-w-6xl lg:px-6;
+    padding-top: env(safe-area-inset-top);
+}
+
+.display-number {
+    font:
+        italic 800 clamp(4rem, 10vw, 5.8rem)/0.97 'Barlow Condensed',
+        Impact,
+        var(--font-sans);
+    letter-spacing: -0.035em;
+}
+
+.eyebrow {
+    font:
+        600 0.7rem/1.5 ui-monospace,
+        monospace;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+
+.energy-rail {
+    height: 0.75rem;
+    background: var(--color-edge);
+    mask: repeating-linear-gradient(90deg, black 0 calc(2.5% - 2px), transparent calc(2.5% - 2px) 2.5%);
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-grind);
+    outline-offset: 3px;
+}
+
+body:has(dialog[open]) {
+    overflow: hidden;
+}
+
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: max(16px, 1rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0s;
+        animation-duration: 0s;
+    }
 }

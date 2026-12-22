@@ -8,19 +8,17 @@ export const isPer100 = (u?: Unit | null): boolean => !u || u === 'g' || u === '
 export const unitOf = (x: { unit?: Unit | null }): Unit => x.unit || 'g'
 
 // entry amount — legacy entries stored `grams`
-export const amountOf = (e: Pick<Entry, 'amount' | 'grams'>): number | null =>
-  e.amount ?? e.grams ?? null
+export const amountOf = (e: Pick<Entry, 'amount' | 'grams'>): number | null => e.amount ?? e.grams ?? null
 
 export const fmtAmount = (e: Pick<Entry, 'amount' | 'grams' | 'unit'>): string => {
-  const a = amountOf(e)
-  if (a == null) return ''
-  const u = unitOf(e)
-  return isPer100(u) ? `${a}${u}` : `${a} ${u}${a === 1 ? '' : 's'}`
+    const a = amountOf(e)
+    if (a == null) return ''
+    const u = unitOf(e)
+    return isPer100(u) ? `${a}${u}` : `${a} ${u}${a === 1 ? '' : 's'}`
 }
 
 export const basisLabel = (food: Pick<Food, 'unit'>): string =>
-  isPer100(food.unit) ? `per 100${unitOf(food)}` : `per ${food.unit}`
+    isPer100(food.unit) ? `per 100${unitOf(food)}` : `per ${food.unit}`
 
-// scale factor for a given logged amount
 export const scaleFor = (food: Pick<Food, 'unit'>, amount: number): number =>
-  isPer100(food.unit) ? amount / 100 : amount
+    isPer100(food.unit) ? amount / 100 : amount

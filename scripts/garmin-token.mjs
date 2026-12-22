@@ -19,20 +19,28 @@ import readline from 'node:readline'
 import { GarminConnect } from 'garmin-connect'
 
 const ask = (q, hidden = false) =>
-  new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
-    if (hidden) {
-      const onData = (char) => {
-        if (['\n', '\r', ''].includes(char.toString())) return
-        readline.moveCursor(process.stdout, -1, 0)
-        process.stdout.write('*')
-      }
-      process.stdin.on('data', onData)
-      rl.question(q, (a) => { process.stdin.off('data', onData); rl.close(); console.log(); resolve(a.trim()) })
-    } else {
-      rl.question(q, (a) => { rl.close(); resolve(a.trim()) })
-    }
-  })
+    new Promise((resolve) => {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+        if (hidden) {
+            const onData = (char) => {
+                if (['\n', '\r', ''].includes(char.toString())) return
+                readline.moveCursor(process.stdout, -1, 0)
+                process.stdout.write('*')
+            }
+            process.stdin.on('data', onData)
+            rl.question(q, (a) => {
+                process.stdin.off('data', onData)
+                rl.close()
+                console.log()
+                resolve(a.trim())
+            })
+        } else {
+            rl.question(q, (a) => {
+                rl.close()
+                resolve(a.trim())
+            })
+        }
+    })
 
 const username = await ask('Garmin email: ')
 const password = await ask('Garmin password: ', true)

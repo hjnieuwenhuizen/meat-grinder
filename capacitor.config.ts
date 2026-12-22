@@ -5,20 +5,20 @@ import type { CapacitorConfig } from '@capacitor/cli'
 // native bridges (Health Connect). webDir is a committed stub — unused at
 // runtime because server.url wins.
 const config: CapacitorConfig = {
-  appId: 'com.meatgrinder.app',
-  appName: 'Meat Grinder',
-  webDir: 'www',
-  server: {
-    url: 'https://meat-grinder-88722.web.app',
-    androidScheme: 'https',
-  },
-  backgroundColor: '#0b0f0d',
-  plugins: {
-    FirebaseAuthentication: {
-      skipNativeAuth: false,
-      providers: ['google.com'],
+    appId: 'com.meatgrinder.app',
+    appName: 'Meat Grinder',
+    webDir: 'www',
+    server: {
+        url: 'https://meat-grinder-88722.web.app',
+        androidScheme: 'https',
     },
-  },
+    backgroundColor: '#0b0f0d',
+    plugins: {
+        FirebaseAuthentication: {
+            skipNativeAuth: false,
+            providers: ['google.com'],
+        },
+    },
 }
 
 export default config

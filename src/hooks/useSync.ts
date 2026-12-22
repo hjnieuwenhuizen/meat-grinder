@@ -1,5 +1,4 @@
-// App-open / refocus data refresh with a tiny shared "syncing" store so the
-// Diary can show progress. Server throttles real Garmin syncs to 1 per 10 min.
+// Coalesce foreground events so only one sync runs at a time.
 import { useSyncExternalStore } from 'react'
 import { httpsCallable } from 'firebase/functions'
 import { functions } from '../lib/firebase'
@@ -10,24 +9,24 @@ const subs = new Set<() => void>()
 const emit = () => subs.forEach((f) => f())
 
 export function kickSync(uid: string) {
-  if (syncing) return
-  syncing = true
-  emit()
-  void Promise.allSettled([
-    httpsCallable(functions, 'garminSyncUser')({ ifStale: true }),
-    Promise.resolve().then(() => autoSyncHealth(uid)),
-  ]).finally(() => {
-    syncing = false
+    if (syncing) return
+    syncing = true
     emit()
-  })
+    void Promise.allSettled([
+        httpsCallable(functions, 'garminSyncUser')({ ifStale: true }),
+        Promise.resolve().then(() => autoSyncHealth(uid)),
+    ]).finally(() => {
+        syncing = false
+        emit()
+    })
 }
 
 export function useSyncing(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      subs.add(cb)
-      return () => subs.delete(cb)
-    },
-    () => syncing,
-  )
+    return useSyncExternalStore(
+        (cb) => {
+            subs.add(cb)
+            return () => subs.delete(cb)
+        },
+        () => syncing,
+    )
 }

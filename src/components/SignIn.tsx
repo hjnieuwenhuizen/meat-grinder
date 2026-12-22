@@ -1,36 +1,85 @@
 import { useState } from 'react'
-import { signIn } from '../lib/firebase'
+import { sampleDays, sampleSettings } from '../demoData'
+import { todayKey } from '../lib/dates'
+import { totalsOf } from '../lib/diary'
+import { DaySummary } from './diary/DaySummary'
+import { Brand } from './Navigation'
+import { Pulse } from './ui'
 
-export default function SignIn() {
-  const [error, setError] = useState<string | null>(null)
+export default function SignIn({ onSignIn }: { onSignIn?: () => Promise<unknown> }) {
+    const [pending, setPending] = useState(false)
+    const [failed, setFailed] = useState(false)
+    const [day] = useState(() => {
+        const date = todayKey()
+        return sampleDays(date)[date]
+    })
+    const totals = totalsOf(day)
 
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-6">
-      <div className="mb-10 text-center">
-        <div className="mb-3 inline-flex size-16 items-center justify-center rounded-2xl bg-grind-soft text-3xl">🥩</div>
-        <h1 className="text-4xl font-bold uppercase leading-none tracking-tight">
-          Meat<span className="text-grind">Grinder</span>
-        </h1>
-        <p className="mt-3 text-sm text-mist">Grind your macros. Hit your numbers.</p>
-      </div>
+    async function connect() {
+        if (!onSignIn) return
+        setPending(true)
+        setFailed(false)
+        try {
+            await onSignIn()
+        } catch {
+            setFailed(true)
+        } finally {
+            setPending(false)
+        }
+    }
 
-      <button
-        onClick={() => signIn().catch((e: Error) => setError(e.message))}
-        className="flex items-center gap-3 rounded-full bg-grind px-6 py-3 font-semibold text-ink transition hover:brightness-110"
-      >
-        <svg viewBox="0 0 24 24" className="size-5" fill="currentColor">
-          <path d="M21.35 11.1H12v3.7h5.4c-.5 2.4-2.6 3.7-5.4 3.7a5.9 5.9 0 1 1 0-11.8c1.5 0 2.9.55 3.9 1.5l2.8-2.8A9.9 9.9 0 1 0 12 22c5.7 0 9.5-4 9.5-9.7 0-.4 0-.8-.15-1.2Z" />
-        </svg>
-        Continue with Google
-      </button>
-
-      {error && (
-        <p className="mt-6 max-w-sm text-center text-sm text-over">
-          {error.includes('operation-not-allowed')
-            ? 'Google sign-in is not enabled yet. Enable it in Firebase Console → Authentication → Sign-in method.'
-            : error}
-        </p>
-      )}
-    </div>
-  )
+    return (
+        <main className="mx-auto grid min-h-dvh max-w-5xl content-center items-center gap-10 px-6 py-[max(3rem,env(safe-area-inset-top))] md:grid-cols-2 md:gap-16">
+            <div>
+                <Brand />
+                <h1 className="display-number my-7 uppercase">
+                    Fuel your
+                    <br />
+                    <span className="text-grind">training.</span>
+                </h1>
+                <p className="max-w-sm text-lg text-mist">
+                    Log meals and workouts together. See where your protein stands and what fits your day.
+                </p>
+                <div className="mt-8 flex max-w-sm flex-col gap-3">
+                    {onSignIn && (
+                        <button
+                            className="rounded-xl bg-grind py-3.5 font-bold text-ink hover:brightness-110 disabled:opacity-60"
+                            onClick={connect}
+                            disabled={pending}
+                            type="button"
+                        >
+                            {pending ? 'Signing in…' : 'Continue with Google'}
+                        </button>
+                    )}
+                    <a
+                        className="rounded-xl border border-edge bg-panel py-3.5 text-center font-semibold hover:border-grind"
+                        href="#demo"
+                    >
+                        Try the demo <span className="text-grind">↗</span>
+                    </a>
+                    {failed && (
+                        <p role="alert" className="text-sm text-over">
+                            Google sign-in didn’t finish. Check pop-up permissions and try again.
+                        </p>
+                    )}
+                </div>
+            </div>
+            <div className="overflow-hidden rounded-3xl border border-edge bg-panel p-5 shadow-2xl sm:p-8">
+                <div className="eyebrow mb-5 flex justify-between text-mist">
+                    Sample journal <span className="text-grind">Training day</span>
+                </div>
+                <DaySummary day={day} goal={sampleSettings.training} totals={totals} fuel={0} complete={false} />
+                <div className="my-6 flex items-center gap-3 border-t border-edge pt-5">
+                    <Pulse className="size-5 text-grind" /> Morning run{' '}
+                    <span className="ml-auto text-mist">5 km</span>
+                </div>
+                <div className="rounded-xl bg-grind px-5 py-4 text-ink">
+                    <span className="eyebrow">Coach</span>
+                    <p className="mt-1 text-2xl font-bold tracking-tight">
+                        {sampleSettings.training.protein - totals.protein} g of protein left
+                    </p>
+                </div>
+            </div>
+        </main>
+    )
 }

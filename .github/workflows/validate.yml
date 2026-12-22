@@ -1,0 +1,57 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm run format:check
+      - name: Read public web configuration from Firebase Hosting
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs'
+          import config from './capacitor.config.ts'
+          const origin = new URL(config.server.url)
+          if (origin.protocol !== 'https:' || !origin.hostname.endsWith('.web.app')) throw Error('Unexpected hosting URL')
+          const response = await fetch(new URL('/__/firebase/init.json', origin))
+          if (!response.ok) throw Error('Firebase web configuration unavailable')
+          const web = await response.json()
+          if (origin.hostname !== web.projectId + '.web.app') throw Error('Firebase project mismatch')
+          for (const field of ['apiKey', 'projectId', 'authDomain', 'appId', 'messagingSenderId', 'storageBucket']) {
+              if (!web[field] || /[\r\n]/.test(web[field])) throw Error('Invalid Firebase field ' + field)
+              const name = field.replace(/[A-Z]/g, letter => '_' + letter).toUpperCase()
+              appendFileSync(process.env.GITHUB_ENV, 'VITE_FIREBASE_' + name + '=' + web[field] + '\n')
+          }
+          NODE
+      - run: npm run build
+      - run: npm run build --prefix functions
+      - run: npm test --prefix functions
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: firebase-release
+          path: |
+            dist/
+            functions/lib/
+          if-no-files-found: error
+          retention-days: 5
